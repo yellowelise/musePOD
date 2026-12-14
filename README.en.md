@@ -1,0 +1,114 @@
+<h1 align="center">musePOD</h1>
+<p align="center"><strong>Your Muse on a 466 × 466 round display</strong></p>
+<p align="center"><a href="README.md">Italiano</a> · <strong>English</strong></p>
+
+![The musePOD simulator with the round display, pixel avatar and demo controls](docs/images/overview.png)
+
+Try the **M5Stack TriviaPOD** in your browser, talk to Muse and swipe through recent messages on the dial. Start with simulated replies without a board, an account or microphone access. If you have a physical TriviaPOD, you can also build the Wi-Fi firmware and use it with your PC turned off.
+
+[Quick start](#quick-start) · [Chat history](#chat-history-on-the-dial) · [Pairing](#connect-your-muse) · [Firmware](#physical-triviapod) · [Development](#development)
+
+## A conversation on the dial
+
+| Idle | Listening | Reply |
+|:---:|:---:|:---:|
+| ![Resting avatar](docs/images/home.png) | ![Avatar listening while the blue button is held](docs/images/listen.png) | ![Smaller avatar above the reply text](docs/images/reply.png) |
+
+In **Simulazione** (demo mode), hold the blue button or the space bar. Release it to see the sample reply. Try changing the text, adjusting the simulated battery level or switching to the offline scenario. Press **A** to toggle sound and **P** for standby.
+
+## Chat history on the dial
+
+From the avatar, **swipe or drag to the right**. The first page shows the latest message. Tap **Prima** for older messages, **Dopo** for newer ones and the circular arrow to refresh. Scroll vertically to read a long message.
+
+| Swipe right once | Swipe right twice | Swipe left once | Offline scenario |
+|:---:|:---:|:---:|:---:|
+| ![Chat reader with a sample message](docs/images/history.png) | ![Simulated device status](docs/images/status.png) | ![Sound and display settings](docs/images/settings.png) | ![Wi-Fi unavailable warning](docs/images/offline.png) |
+| Chat | Status | Settings | Senza rete |
+
+In **Il mio Muse** (My Muse), choose **POD** for the simulator’s conversation or **Principale** for the main chat in the phone app. The dial shows up to 20 messages. Open **Cronologia** in the sidebar to search loaded text or fetch older messages. All screenshots in this guide use demo data.
+
+## Quick start
+
+The tested setup uses **Windows, Python 3.13, Git, WSL 2 with Debian 13, and Chrome or Edge**. The first build needs an internet connection to download dependencies. The web interface is in Italian.
+
+**1.** In PowerShell, clone the project with the Muse Gadget SDK and enter Debian.
+
+```powershell
+git clone --recurse-submodules https://github.com/yellowelise/musePOD.git
+cd musePOD
+wsl -d Debian
+```
+
+**2.** In the Debian shell, run these commands from the project directory to install dependencies and build the simulator.
+
+```bash
+sudo apt update
+sudo apt install -y git build-essential cmake ninja-build python3 python3-venv python3-dbus python3-gi python3-pil
+python3 -m venv ~/musepod/chat
+~/musepod/chat/bin/python -m pip install -r scripts/linux-requirements.txt
+bash scripts/simulator.sh
+exit
+```
+
+**3.** In Windows, double-click **Avvia musePOD.cmd**. Keep the server window open and select [Simulazione](http://127.0.0.1:8765/#demo). On subsequent launches you only need the `.cmd` file.
+
+> If `sdk` is empty, run `git submodule update --init --recursive` in PowerShell. The build uses a separate SDK checkout in `~/musepod/sdk` inside Debian.
+
+## Connect your Muse
+
+To pair your PC, install the Windows Bluetooth dependencies in PowerShell from the project root.
+
+```powershell
+python -m venv .tools\ble
+.\.tools\ble\Scripts\python.exe -m pip install -r scripts\windows-requirements.txt
+```
+
+1. Turn on Bluetooth on both the PC and the phone. Enable community devices in the developer settings of the Muse app.
+2. Open [Il mio Muse](http://127.0.0.1:8765/#muse), enter your [personal SDK token](https://gadgets.muse.ai/settings/sdk-tokens) in the local form and click **Avvia abbinamento**.
+3. When **BLE WINDOWS** appears, open **Devices → Add Device** in the app within three minutes. Windows may advertise the PC name instead of MuseGadget.
+4. Wait for **Muse connesso**. Type a message or hold the blue button to record a voice note. Releasing the button or reaching the 30-second limit sends the audio to Muse.
+
+In **Aspetto e animazioni**, choose a theme and adjust the avatar from 50% to 100%. The default is 70%. **Sincronizza** refreshes the name, color, portrait and available animations. Following activity from the phone is optional and starts off.
+
+<details>
+<summary>Android cannot find the PC</summary>
+
+Some Windows adapters send an incomplete Bluetooth advertisement. If you already have a paired TriviaPOD online, choose **Usa TriviaPOD via USB** to chat through the board.
+
+The optional BlueZ trial targets a single Realtek `0bda:d922` adapter. The scripts need usbipd-win, the signed `.tools/usbipd-win_5.3.0_x64.msi` installer, BlueZ, systemd, usbutils and RTL8922AU firmware in Debian. **Verifica WSL.cmd** runs preliminary checks. After confirmation, **Prova Bluetooth Linux.cmd** temporarily transfers the adapter to Debian. Bluetooth accessories disconnect during the trial. Use a keyboard and mouse that work without Bluetooth, and keep the window open until the adapter returns to Windows.
+
+</details>
+
+## Physical TriviaPOD
+
+The experimental firmware targets the **M5Stack TriviaPOD with ESP32-S3**. The desktop simulator runs the C interface with LVGL and SDL. Radio, battery and sensor behavior still need testing on the board.
+
+After building the simulator, set up **ESP-IDF v6.0.3** in `~/musepod/esp-idf`. If you still need to install ESP-IDF, run these commands in Debian from the project root.
+
+```bash
+git clone --recursive --branch v6.0.3 https://github.com/espressif/esp-idf.git ~/musepod/esp-idf
+~/musepod/esp-idf/install.sh esp32s3
+```
+
+Run `bash scripts/firmware.sh` to generate the firmware and the [local installer](http://127.0.0.1:8765/install/). With the server running, connect the board with a USB data cable, check the selected model and click **Connect & install** in Chrome or Edge.
+
+> **Flashing replaces the existing firmware.** When updating a configured POD, leave full erase disabled to keep pairing and Wi-Fi settings. Your PC and the board have separate identities and pair independently.
+
+On the physical POD, swipe right to read your **main chat** over Wi-Fi. The reader keeps up to 20 messages in RAM and clears them on exit or standby. Displayed text is limited to about 4 KB per message. Very large responses may exceed the device transport limit. The reader has passed LVGL tests with synthetic messages. Hardware verification is still pending.
+
+## Development
+
+| Command | Environment | Coverage |
+|---|---|---|
+| `python3 scripts/check-avatar.py` | Debian | Synthetic portrait and synchronization |
+| `python3 scripts/test-pod-history.py` | Debian, after both builds | Firmware gestures and chat history |
+| `node scripts/test-dial.cjs` | Windows, paired Muse | Navigation with messages in both chats |
+| `node scripts/screenshots.cjs` | Windows, local server running | Regenerate the demo screenshots |
+
+For the Node scripts, install Chrome and run `npm install --prefix .tools playwright-core`. The simulator uses the StopWatch profile adapted to the TriviaPOD. The scripts in `scripts/` apply the changes to the Linux SDK checkout.
+
+### Data and credits
+
+The simulator stores pairing credentials in `~/.local/state/musepod` inside Debian. Keep this directory, tokens, private conversations and personal logs out of issue reports. Live conversations go through Muse. The reader does not create a permanent local chat archive.
+
+Independent project built on Meta’s [Muse Gadget SDK](https://github.com/facebookincubator/muse-gadget-sdk/tree/6a1630e38ee1444b648beea70b02a2ef10bc9ac1) ([Apache 2.0](https://github.com/facebookincubator/muse-gadget-sdk/blob/6a1630e38ee1444b648beea70b02a2ef10bc9ac1/LICENSE)). The enclosure and controls draw on AIgor. See the [simulator’s third-party notices](https://github.com/facebookincubator/muse-gadget-sdk/blob/6a1630e38ee1444b648beea70b02a2ef10bc9ac1/esp32/simulator/THIRD_PARTY.md) and the [Nunito license](web/OFL.txt).

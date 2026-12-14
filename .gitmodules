@@ -1,0 +1,4 @@
+[submodule "sdk"]
+	path = sdk
+	url = https://github.com/facebookincubator/muse-gadget-sdk.git
+	shallow = true

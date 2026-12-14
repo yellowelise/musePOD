@@ -1,0 +1,75 @@
+[hidden]{display:none}
+.brand{gap:0}.brand span{color:var(--accent)}
+a{text-decoration:none}
+aside{background:white;padding:22px;overflow:auto}
+h2,h3,p{margin:0 0 10px}h3{margin-top:16px}
+p{color:#53617a;font-size:15px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:6px 0}
+aside button{background:#eef2fa}
+#talk{background:#2458df;color:white;width:100%;user-select:none;touch-action:none}
+kbd{font-size:12px;border:1px solid #ffffff80;border-radius:5px;padding:3px}
+label{margin-top:14px;gap:6px;flex-wrap:wrap;font-weight:750}
+input:not([type=checkbox]){width:100%;accent-color:var(--accent)}
+input#reply{padding:9px;border:1px solid var(--border);border-radius:8px;font-weight:500}
+output{margin-left:auto}.note{margin-top:15px;font-size:13px}
+#btnA{background:linear-gradient(90deg,#ebb116,#ffdc51,#d39000)}
+#btnB{background:linear-gradient(90deg,#1968c0,#47a8fa,#1478d0)}
+#pwr{background:linear-gradient(90deg,#de3114,#ff6344,#ce2419)}
+.glass{background:black}.holder{overflow:visible}
+@media(max-width:820px){header{height:74px}.division{display:none}main{grid-template-columns:1fr;height:auto;padding-bottom:24px}.stage{height:clamp(410px,108vw,610px)}.upper,.lower{padding:0 9px}.mono{font-size:10px}.lower .mono{visibility:hidden}.chip{font-size:12px}.brand{font-size:24px}}
+.tabs,#chat{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{flex:1;padding:8px;font-size:14px}
+.tabs [aria-pressed=true],#chat button,#pair{background:#2458df;color:white}
+#live input{min-width:0;padding:9px;border:1px solid var(--border);border-radius:8px}
+#live a{color:var(--accent);font-weight:bold}
+#pair,#cancel{margin:8px 0}
+#log{max-height:185px;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;font-size:15px}
+#log div{background:#f0f3fb;padding:8px;border-radius:10px;margin-bottom:7px}
+#log strong{color:#2549b1}
+#connection{font-weight:bold}
+#discovery{background:#edf4ff;border-radius:12px;padding:12px;margin:12px 0}
+#broadcast{display:block;color:#1547bd;margin-bottom:8px}
+#androidHelp{margin:8px 0 16px}
+#androidHelp summary{cursor:pointer;color:#1547bd;font-weight:750;margin-bottom:8px}
+#openPair{color:#1547bd}
+#pairForm button{width:100%}
+.avatarControls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.avatarControls label{display:flex;align-items:center;margin:0}
+#personal{accent-color:#2458df;width:17px;height:17px}
+#refreshAvatar{font-size:14px;padding:7px 10px;color:#1547bd}
+#avatarNote{font-size:14px;margin:6px 0 12px}
+#museName{overflow-wrap:anywhere}
+#museName.synced::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--muse-color);border:1px solid #0002;margin-right:9px}
+#portrait{padding:10px 12px 12px;border:1px solid var(--border);border-radius:14px;margin:12px 0}
+#motionOptions summary{cursor:pointer;font-size:14px;font-weight:750;color:#2549b1}
+#motionOptions label{display:flex;font-size:14px;margin:10px 0;align-items:center}
+#motionOptions select{margin-left:auto;background:white;border:1px solid var(--border);border-radius:8px;padding:4px 6px;max-width:100%}
+#motionOptions input{accent-color:#2458df;width:17px;height:17px}
+#motionOptions #avatarSize{display:block;width:100%;margin:0;padding:0;cursor:pointer}
+#avatarPercent{color:#2549b1}
+#watchNote{font-size:13px;margin:6px 0 0}
+#log .museReply{background:color-mix(in srgb,var(--muse-color,#2458df) 13%,white);border-left:3px solid var(--muse-color,#2458df)}
+#chatHeader,#historyDialog header,#historyDialog footer,.historyTools{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#chatHeader{margin:0 0 8px}
+#openHistory,#historyDialog button{font-size:14px;padding:8px 12px;color:#2349ad;background:#eef3ff}
+#openHistory:hover,#historyDialog button:hover{background:#dfe9ff}
+#historyDialog{width:min(640px,94vw);height:min(790px,92dvh);border:1px solid var(--border);border-radius:22px;padding:20px;color:inherit;box-shadow:0 20px 70px #11245338}
+#historyDialog[open]{display:flex;flex-direction:column}
+#historyDialog::backdrop{background:#14213f66}
+#historyDialog header{height:auto;margin-bottom:14px}
+#historyDialog h2{margin:0;font-size:23px}
+#historyDialog .tabs [aria-pressed=true]{background:#2458df;color:white}
+#historySearch{flex:1;min-width:0;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:15px}
+#historyStatus{margin:9px 0;font-size:14px}
+#historyScroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;border-block:1px solid var(--border);padding:12px 8px}
+#older{display:block;margin:0 auto 12px}
+#historyRows{display:flex;flex-direction:column;gap:12px}
+#historyRows h3{text-align:center;color:#53617a;font-size:13px;font-weight:700;margin:4px 0}
+#historyRows article{max-width:90%;padding:11px 15px;border-radius:16px;align-self:flex-start;background:#f1f3f8;overflow-wrap:anywhere}
+#historyRows .user{align-self:flex-end;background:#e4edff}
+#historyRows strong{font-size:14px;color:#2349ad}
+#historyRows time{font-size:12px;color:#53617a;margin-left:10px}
+#historyRows p{color:#171f30;font-size:16px;line-height:1.45;margin:4px 0 0;white-space:pre-wrap}
+#historyDialog footer{margin-top:12px;color:#53617a;font-size:13px}
+body:has(#historyDialog[open]){overflow:hidden}
+@media(max-width:500px){#historyDialog{padding:14px}#historyScroll{padding-inline:1px}#historyRows article{max-width:96%}#historyDialog button{padding-inline:8px}}

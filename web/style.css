@@ -1,0 +1,48 @@
+﻿@font-face{font-family:Nunito;src:url(/nunito.ttf);font-weight:200 1000}
+*{box-sizing:border-box}
+:root{--accent:#3258ef;--border:#dfe3eb;--muted:#637087;color:#171f30;font:16px Nunito,sans-serif;background:#f6f7fa}
+body{margin:0 auto;width:min(1440px,100%);padding:0 4vw}
+button,input,select{font:inherit;color:inherit}
+button{border:none;background:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-weight:750;border-radius:12px;padding:10px 14px;transition:background .16s,transform .15s}
+button:hover{background:#e8ecf5}
+button:active{transform:scale(.97)}
+button:focus-visible,canvas:focus-visible{outline:3px solid #7996ff}
+button:disabled{opacity:.45;cursor:default}
+button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+header,footer,.upper,.lower,.brand,.welcome,label,.zoom,nav,#form{display:flex;align-items:center}
+header{height:92px;gap:12px}
+.brand{font-size:29px;font-weight:940;letter-spacing:-1.6px;gap:10px}
+.division{border-left:1px solid #cdd3e0;margin-left:10px;padding-left:22px;color:#526078;font-weight:700}
+.square{width:40px;height:40px;flex-shrink:0;padding:0;border:1px solid var(--border);background:white}
+.chip,.mono{display:inline-flex;align-items:center;gap:8px}
+.chip{margin-left:auto;background:#ddf6eb;color:#096247;border-radius:22px;padding:7px 14px;font-size:14px;font-weight:800}
+.chip:before,i{content:"";width:8px;height:8px;background:#1ab680;border-radius:50%}
+.chip.off{color:#953d17;background:#ffe5de}
+.off:before{background:#ed7847}
+main{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(355px,1fr);gap:22px;height:clamp(625px,calc(100dvh - 173px),950px)}
+.stage,aside{border:1px solid var(--border);border-radius:24px;overflow:hidden;position:relative;box-shadow:0 4px 10px #1c344204}
+.stage{display:grid;grid-template-rows:66px 1fr 66px;background:radial-gradient(#bac5d388 .85px,transparent 1.1px) center/18px 18px,linear-gradient(145deg,#eff2f8,#e6ebf3);isolation:isolate}
+.stage:fullscreen{border:0;border-radius:0}
+.upper,.lower{padding:0 20px;justify-content:space-between;z-index:2;pointer-events:none}
+.stage button{pointer-events:auto}
+.stage .square,.zoom{background:#ffffffda;box-shadow:0 2px 6px #223a5e0b}
+.mono{font:600 12px Consolas,monospace;letter-spacing:1px;color:#53617a}
+i{background:var(--accent)}
+.zoom{position:absolute;left:50%;transform:translateX(-50%);border:1px solid var(--border);border-radius:12px}
+.zoom button{height:38px;padding:0 10px;font-size:14px}
+.zoom svg{width:17px}
+.holder{position:relative;container-type:size;display:grid;place-items:center}
+.pod{position:absolute;width:min(77cqw,97cqh,536px);aspect-ratio:1;border-radius:50%;transform:scale(var(--zoom,1));filter:drop-shadow(0 26px 18px #23325438) drop-shadow(0 4px 3px #34456533)}
+.shell,.glass{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+#screen{pointer-events:auto}
+.pod button{touch-action:none}
+.shell{background:linear-gradient(155deg,#fff 22%,#eceff4 65%,#c9d0dc);box-shadow:inset 1px 2px 2px white,inset 0 -4px 5px #9ca6b7,0 1px 2px #657184}
+.glass{inset:2.6%;background:linear-gradient(150deg,#30353d,#020204 46%,#10141c);box-shadow:inset 0 2px 3px #73757e,0 1px 3px #161820,0 0 0 2px #fff}
+#screen{position:absolute;inset:4.08%;width:91.84%;height:91.84%;border-radius:50%;cursor:pointer;touch-action:none;box-shadow:0 0 0 2px #000}
+.pod button{position:absolute;width:18%;height:10%;left:41%;top:45%;padding:0;border-radius:30%;transform:rotate(var(--angle)) translateY(-475%);box-shadow:inset 0 2px 2px #ffffff90,inset 0 -2px 3px #10193355,0 0 0 2px #ced4df}
+.pod button:active,.pod button.pressed{transform:rotate(var(--angle)) translateY(-455%)}
+#btnA{--angle:-44deg;background:linear-gradient(90deg,#1968c0,#47a8fa,#1478d0)}
+#btnB{--angle:44deg;background:linear-gradient(90deg,#008f60,#18d38c,#049863)}
+#pwr{--angle:-133deg;background:linear-gradient(90deg,#ef5c14,#ff9e44,#fb4819)}
+.pod.buzz .shell{animation:buzz .08s linear 2}
+@keyframes buzz{25%{transform:translateX(2px)}75%{transform:translateX(-2px)}}

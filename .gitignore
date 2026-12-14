@@ -1,0 +1,26 @@
+# Generated builds, SDK installer, downloads and machine-specific state
+/.tools/
+/web/install/
+/scripts/muse_simulator*
+/build/
+/dist/
+/node_modules/
+**/__pycache__/
+*.py[cod]
+*.log
+*.bin
+*.deb
+*.msi
+*.exe
+*.wav
+*.mp4
+*.pem
+*.key
+.env
+.env.*
+*.local
+.venv/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

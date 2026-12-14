@@ -1,0 +1,99 @@
+
+#include "muse_link.h"
+extern void pod_history_forget(void);
+static void *token;
+static muse_link_req_cb deliver;
+static char url[128];
+static int cancelled;
+int64_t muse_link_req_open(const char *verb, const char *path, const char *const *headers, bool end,
+                           muse_link_req_cb callback, void *ctx)
+{
+    assert(!strcmp(verb, "GET") && end && headers);
+    strcpy(url, path);
+    token = ctx;
+    deliver = callback;
+    return 17;
+}
+void muse_link_req_cancel(int64_t id) { assert(id == 17); ++cancelled; }
+
+static void reply(int seq, const char *role, const char *text, bool more)
+{
+    char page[8192];
+    int n = snprintf(page, sizeof(page),
+        "{\"ok\":true,\"result\":{\"has_more\":%s,\"chat_events\":[{\"seq\":%d,"
+        "\"visibility\":\"public\",\"role\":\"%s\",\"display_text\":\"%s\","
+        "\"payload\":{\"is_thread\":false}}]}}", more ? "true" : "false", seq, role, text);
+    assert(n > 5 && n < (int)sizeof(page));
+    deliver(token, 200, (uint8_t *)page, 5, false);
+    deliver(token, 0, (uint8_t *)page + 5, n - 5, true);
+    advance_reply(200);
+}
+
+static lv_obj_t *reader_body(void)
+{
+    return lv_obj_get_child(lv_obj_get_child(muse_latest_reply_tile(), 2), 0);
+}
+
+int main(int argc, char **argv)
+{
+    assert(argc == 2);
+    sim_time_reset();
+    sim_services_reset();
+    lv_init();
+    muse_state_init();
+    muse_board = sim_board_get();
+    assert(muse_ui_start() == ESP_OK);
+    lv_indev_set_read_cb(s_indev, read_pointer);
+    advance_reply(200);
+    assert(lv_tileview_get_tile_active(s_tv) == s_face && !token);
+    swipe(56, 233, 413, 233);
+    assert(lv_tileview_get_tile_active(s_tv) == muse_latest_reply_tile());
+    assert(!strcmp(url, "/chat/history?limit=1"));
+    reply(108, "assistant", "Puoi rileggere i messaggi qui sul quadrante. Tocca Prima per tornare indietro.", true);
+    assert(strstr(lv_label_get_text(reader_body()), "quadrante"));
+    screenshot(argv[1]);
+    swipe(144, 384, 144, 384);
+    assert(strstr(url, "before_seq=108"));
+    reply(107, "tool", "hidden", true);
+    assert(strstr(url, "before_seq=107"));
+    assert(!strstr(lv_label_get_text(reader_body()), "hidden"));
+    char long_text[4200] = "";
+    for (int i = 0; i < 95; ++i) strcat(long_text, "Testo lungo da leggere sul display. ");
+    reply(106, "user", long_text, false);
+    assert(strstr(lv_label_get_text(reader_body()), "Testo lungo"));
+    swipe(210, 302, 210, 125);
+    assert(lv_obj_get_scroll_y(lv_obj_get_parent(reader_body())) > 0);
+    swipe(322, 384, 322, 384);
+    assert(strstr(lv_label_get_text(reader_body()), "quadrante"));
+    swipe(233, 384, 233, 384);
+    void *old = token;
+    swipe(407, 230, 52, 230);
+    assert(lv_tileview_get_tile_active(s_tv) == s_face && cancelled);
+    assert(!lv_label_get_text(reader_body())[0]);
+    swipe(56, 230, 413, 230);
+    deliver(old, 403, NULL, 0, true);
+    reply(111, "user", "Nuovo", false);
+    assert(!strcmp(lv_label_get_text(reader_body()), "Nuovo"));
+    pod_history_forget();
+    advance_reply(200);
+    assert(!strstr(lv_label_get_text(reader_body()), "Nuovo"));
+    swipe(233, 384, 233, 384);
+    deliver(token, 403, NULL, 0, true);
+    advance_reply(200);
+    assert(strstr(lv_label_get_text(reader_body()), "non consentito"));
+    swipe(233, 384, 233, 384);
+    for (int i = 0; i < 20; ++i) {
+        if (i) swipe(144, 384, 144, 384);
+        reply(200 - i, "assistant", "Leggi qui", true);
+        assert(!strcmp(lv_label_get_text(reader_body()), "Leggi qui"));
+    }
+    void *last = token;
+    swipe(144, 384, 144, 384);
+    assert(token == last);
+    assert(lv_obj_has_state(lv_obj_get_child(muse_latest_reply_tile(), 3), LV_STATE_DISABLED));
+    muse_state_set_asleep(true);
+    assert(update_sleep());
+    assert(lv_tileview_get_tile_active(s_tv) == s_face && !lv_label_get_text(reader_body())[0]);
+    puts("POD chat: passed");
+    return 0;
+}

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>musePOD · Simulatore TriviaPOD</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="panel.css">
+<header><div class="brand">muse<span>POD</span></div><span class="division">Simulatore TriviaPOD</span><a class="chip" href="install/" hidden>Installa via USB ↗</a></header>
+<main><section class="stage">
+<div class="upper"><span class="mono"><i></i> <span id="state">AVVIO</span></span><button id="restart">↻ Riavvia</button></div>
+<div class="holder"><div class="pod" id="pod">
+<button id="btnA" aria-label="Altoparlante" title="Altoparlante (A)"></button>
+<button id="btnB" aria-label="Parla" title="Tieni premuto per parlare (Spazio)"></button>
+<button id="pwr" aria-label="Standby" title="Standby (P)"></button>
+<div class="shell"><div class="glass"><canvas width="466" height="466" id="screen" aria-label="Display touch del TriviaPOD"></canvas></div></div></div></div>
+<div class="lower"><span class="mono">466 × 466 PX</span><div class="zoom"><button id="minus">−</button><span id="size">100%</span><button id="plus">+</button></div><button id="full">⛶</button></div>
+</section>
+<aside><div class="tabs"><button id="demo" aria-pressed="true">Simulazione</button><button id="real" aria-pressed="false">Il mio Muse</button></div>
+<section id="live" hidden>
+<h2 id="museName">Il mio Muse</h2><p id="connection" role="status">Verifica connessione…</p>
+<div id="usbPanel" hidden><button id="plug">Usa TriviaPOD via USB</button>
+<p id="usbHint">Chat di testo con un TriviaPOD già abbinato a Muse e collegato al Wi-Fi.</p></div>
+<div id="setup" hidden>
+<p><b id="adapter"></b> Inserisci il tuo <a href="https://gadgets.muse.ai/settings/sdk-tokens" target="_blank" rel="noreferrer">token SDK</a> per abbinare il PC.</p>
+<form id="pairForm"><input required id="token" aria-label="Token SDK" type="password" placeholder="mgst_…" autocomplete="off">
+<button id="pair">Avvia abbinamento</button></form>
+<p>In Muse attiva Settings → Devices → Developer mode → Allow community devices. Poi apri Add Device entro 3 minuti.</p></div>
+<div id="discovery" hidden><b id="broadcast"></b><p>Su Android consenti a Muse di accedere ai dispositivi nelle vicinanze. Avvia la ricerca dall’app Muse.</p></div><button id="cancel" hidden>Annulla abbinamento</button>
+<details id="androidHelp" hidden><summary>Android non trova il PC?</summary>
+<p>Windows può trasmettere solo parte dei dati richiesti da Muse. Per provare con Linux, annulla l’eventuale abbinamento in corso e lascia aperta questa pagina.</p>
+<p>Apri <b>Prova Bluetooth Linux.cmd</b> nella cartella musePOD. Gli accessori Bluetooth si scollegheranno temporaneamente. Digita PROVA solo se puoi usare il PC senza di loro.</p>
+<p>Quando compare BlueZ pronto, avvia l’abbinamento qui. Cerca il nome MuseGadget indicato in questa pagina. Lascia aperta la finestra della prova fino al ritorno a Windows.</p></details>
+<div id="session" hidden>
+<div id="portrait" hidden>
+<div class="avatarControls">
+<label><input id="personal" type="checkbox" checked> Avatar di Muse</label>
+<button id="refreshAvatar" type="button">Sincronizza</button>
+</div>
+<p id="avatarNote" role="status"></p>
+<details id="motionOptions">
+<summary>Aspetto e animazioni</summary>
+<label for="avatarSize">Dimensione avatar <output id="avatarPercent" for="avatarSize">70%</output></label>
+<input id="avatarSize" type="range" min="50" max="100" step="5" value="70">
+<label>Tema <select id="theme"><option value="dark">Scuro</option><option value="light">Chiaro</option></select></label>
+<label><input id="animate" type="checkbox" checked> Riproduci le animazioni</label>
+<label>Anteprima <select id="preview"><option value="">Automatica</option></select></label>
+<label><input id="watch" type="checkbox"> Segui l’attività di Muse sul telefono</label>
+<p id="watchNote">Legge gli eventi della chat principale per mostrare l’attività. Il testo dei messaggi non viene mostrato o salvato.</p>
+</details>
+</div>
+<div id="chatHeader"><strong>Chat</strong><button id="openHistory" type="button" aria-haspopup="dialog">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg>Cronologia</button></div>
+<div id="log" role="log"></div>
+<form id="chat"><input id="message" maxlength="1400" required placeholder="Scrivi a Muse…" aria-label="Messaggio"><button>Invia</button></form>
+<p id="voiceHelp">Scorri verso destra sull’avatar per rileggere i messaggi sul quadrante. Scrivi o tieni premuto il tasto blu. Al rilascio, la registrazione viene inviata a Muse. Massimo 30 secondi. Lettura con la voce italiana locale, se disponibile.</p>
+</div></section>
+<div id="intro"><h2>Prova Muse</h2>
+<p>Tieni premuto il tasto blu e rilascialo per vedere una risposta di esempio. Scorri verso destra sull’avatar per rileggere le risposte di prova.</p>
+</div><button id="talk">Tieni premuto per parlare <kbd>Spazio</kbd></button>
+<div class="pair"><button id="sound">Audio attivo</button><button id="sleep">Standby</button></div>
+<div id="examples"><label>Risposta simulata<input id="reply" maxlength="100" value="Ciao! Sono Muse. Come posso aiutarti?"></label>
+<h3>Scenari</h3><div class="pair"><button data-mode="idle">Pronto</button><button id="openPair">Abbina telefono</button><button data-mode="offline">Senza rete</button><button data-mode="error">Errore</button></div>
+<label>Batteria <output id="pct">80%</output><input type="range" id="battery" value="80"></label>
+<label><input id="usb" type="checkbox"> Alimentazione USB</label>
+<p class="note">Interfaccia Muse eseguita in locale. Rete, voce e sensori sono simulati. Il microfono è spento.</p>
+</div></aside></main>
+<dialog id="historyDialog" aria-labelledby="historyTitle">
+<header><h2 id="historyTitle">Cronologia</h2>
+<button id="closeHistory" aria-label="Chiudi cronologia" autofocus>✕</button></header>
+<div class="tabs" role="group" aria-label="Conversazione">
+<button id="podHistory" aria-pressed="true">musePOD</button>
+<button id="mainHistory" aria-pressed="false">Chat principale</button>
+</div>
+<div class="historyTools">
+<input type="search" id="historySearch" placeholder="Cerca nei messaggi caricati" aria-label="Cerca nei messaggi caricati" autocomplete="off">
+<button id="refreshHistory">Aggiorna</button>
+</div>
+<p id="historyStatus" role="status"></p>
+<section id="historyScroll" tabindex="0" aria-label="Messaggi della conversazione">
+<button id="older" hidden>Carica precedenti</button>
+<div id="historyRows"></div>
+</section>
+<footer><span>Solo lettura</span><button id="latest">Ultimi messaggi ↓</button></footer>
+</dialog>
+<script type="module" src="app.js"></script></html>

@@ -1,0 +1,273 @@
+/* TriviaPOD Wi-Fi: on-demand, read-only viewer for the main Muse chat.
+ * The UI uses the SDK's leftmost tile API. No browser or local server. */
+#include <inttypes.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <string.h>
+#include "muse_latest_reply.h"
+#include "muse_text.h"
+#ifdef POD_SIMULATOR
+#define EXT_RAM_BSS_ATTR
+typedef struct { bool user; char text[4096]; } pod_message_t;
+static void build_chat_tabs(void);
+static void stop_request(void);
+#else
+#include "esp_attr.h"
+#include "freertos/FreeRTOS.h"
+#include "muse_link.h"
+#include "pod_history_page.h"
+#endif
+
+#define HISTORY_LIMIT 20
+#define TIMEOUT_MS 12000
+
+static lv_obj_t *tile, *heading, *scroll, *body, *older, *newer, *refresh;
+static muse_latest_reply_font_t font_for;
+static EXT_RAM_BSS_ATTR pod_message_t messages[HISTORY_LIMIT];
+static int count, index_now, skipped;
+static bool visible, more, showing_notice;
+static int64_t cursor, request;
+static atomic_bool forgotten;
+
+#ifndef POD_SIMULATOR
+static uint32_t started;
+/* A cancelled request can still call back. The generation protects a later
+ * visit. Once complete, the buffer belongs exclusively to the UI task. */
+static portMUX_TYPE guard = portMUX_INITIALIZER_UNLOCKED;
+static uintptr_t generation;
+static EXT_RAM_BSS_ATTR char response[16385];
+static size_t used;
+static int status;
+static atomic_bool complete;
+
+void pod_history_forget(void);
+void pod_history_forget(void)
+{
+    atomic_store(&forgotten, true);
+}
+
+static void receive(void *context, int code, const uint8_t *data, size_t n, bool end)
+{
+    portENTER_CRITICAL(&guard);
+    if ((uintptr_t)context == generation && !atomic_load(&complete)) {
+        if (code) status = code;
+        if (n > sizeof(response) - 1 - used) status = MUSE_LINK_REQ_TOO_LARGE;
+        if (status == 200 && n) {
+            memcpy(response + used, data, n);
+            used += n;
+        }
+        if (end || status < 0) {
+            response[used] = 0;
+            atomic_store(&complete, true);
+        }
+    }
+    portEXIT_CRITICAL(&guard);
+}
+
+static void stop_request(void)
+{
+    portENTER_CRITICAL(&guard);
+    ++generation;
+    portEXIT_CRITICAL(&guard);
+    if (request) muse_link_req_cancel(request);
+    request = 0;
+    atomic_store(&complete, false);
+    memset(response, 0, used);
+    used = 0;
+    status = 0;
+}
+#endif
+
+static void clear_history(void)
+{
+    stop_request();
+    lv_label_set_text_static(body, "");
+    lv_label_set_text(heading, "");
+    memset(messages, 0, sizeof(messages));
+    count = index_now = skipped = 0;
+    cursor = 0;
+    more = true;
+}
+
+static void show(const char *notice)
+{
+    showing_notice = notice != NULL;
+    if (notice) {
+        lv_label_set_text(heading, "Cronologia");
+    } else {
+        const pod_message_t *row = &messages[index_now];
+        lv_label_set_text_fmt(heading, "%s  /  %d", row->user ? "Tu" : "Muse", index_now + 1);
+        notice = row->text;
+    }
+    const unsigned char *p = (const unsigned char *)notice;
+    while (*p && *p < 128) ++p;
+    lv_obj_set_style_text_font(body, *p ? font_for(notice) : &lv_font_montserrat_20, 0);
+    lv_label_set_text_static(body, notice);
+    lv_obj_update_layout(scroll);
+    lv_obj_scroll_to_y(scroll, 0, LV_ANIM_OFF);
+    bool can_go_back = count && (index_now + 1 < count || (more && count < HISTORY_LIMIT));
+    lv_obj_set_state(older, LV_STATE_DISABLED, request || !can_go_back);
+    lv_obj_set_state(newer, LV_STATE_DISABLED, request || (!index_now && !showing_notice) || !count);
+    lv_obj_set_state(refresh, LV_STATE_DISABLED, request != 0);
+}
+
+static void prepare_text(pod_message_t *row)
+{
+    muse_text_strip_markdown(row->text, 0);
+    muse_text_to_caption(row->text, sizeof(row->text));
+    if (!row->text[0]) strcpy(row->text, "Messaggio senza testo");
+}
+
+#ifdef POD_SIMULATOR
+static void fetch(void);
+#else
+static void fetch(void)
+{
+    char path[80] = "/chat/history?limit=1";
+    if (cursor) snprintf(path, sizeof(path), "/chat/history?limit=1&before_seq=%" PRId64, cursor);
+    static const char *const headers[] = {"Accept", "application/json", NULL};
+    started = lv_tick_get();
+    request = muse_link_req_open("GET", path, headers, true, receive, (void *)generation);
+    show(request ? "Caricamento..." : "Muse non connesso. Riprova con il tasto centrale.");
+}
+#endif
+
+static void navigate(lv_event_t *event)
+{
+    if (!visible || request || atomic_load(&forgotten)) return;
+    lv_obj_t *target = lv_event_get_target(event);
+    if (target == refresh) {
+        clear_history();
+        fetch();
+    } else if (target == older) {
+        if (index_now + 1 < count) {
+            ++index_now;
+            show(NULL);
+        } else if (more && count < HISTORY_LIMIT) {
+            skipped = 0;
+            fetch();
+        }
+    } else if (count) {
+        if (index_now && !showing_notice) --index_now;
+        show(NULL);
+    }
+}
+
+static lv_obj_t *control(int x, const char *label)
+{
+    lv_obj_t *button = lv_button_create(tile);
+    lv_obj_set_size(button, x ? 104 : 54, 48);
+    lv_obj_align(button, LV_ALIGN_TOP_MID, x, 360);
+    lv_obj_set_style_radius(button, 24, 0);
+    lv_obj_set_style_shadow_width(button, 0, 0);
+    lv_obj_set_style_bg_color(button, lv_color_hex(x ? 0x40335e : 0x8056c7), 0);
+    lv_obj_set_style_opa(button, LV_OPA_40, LV_STATE_DISABLED);
+    lv_obj_t *text = lv_label_create(button);
+    lv_obj_set_style_text_font(text, x ? &lv_font_montserrat_16 : &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(text, lv_color_white(), 0);
+    lv_label_set_text_static(text, label);
+    lv_obj_center(text);
+    lv_obj_add_event_cb(button, navigate, LV_EVENT_SHORT_CLICKED, NULL);
+    return button;
+}
+
+void muse_latest_reply_build(lv_obj_t *tv, muse_latest_reply_font_t font)
+{
+    font_for = font;
+#ifdef POD_SIMULATOR
+    tile = lv_tileview_add_tile(tv, 1, 0, LV_DIR_HOR);
+#else
+    tile = lv_tileview_add_tile(tv, 0, 0, LV_DIR_RIGHT);
+#endif
+    lv_obj_set_style_bg_color(tile, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(tile, LV_OPA_COVER, 0);
+    lv_obj_set_scrollbar_mode(tile, LV_SCROLLBAR_MODE_OFF);
+#ifdef POD_SIMULATOR
+    build_chat_tabs();
+#else
+    lv_obj_t *title = lv_label_create(tile);
+    lv_label_set_text_static(title, "CHAT");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(title, lv_color_hex(0xb69aff), 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 32);
+#endif
+    heading = lv_label_create(tile);
+    lv_label_set_text(heading, "");
+    lv_obj_set_style_text_font(heading, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(heading, lv_color_white(), 0);
+#ifdef POD_SIMULATOR
+    lv_obj_align(heading, LV_ALIGN_TOP_MID, 0, 70);
+#else
+    lv_obj_align(heading, LV_ALIGN_TOP_MID, 0, 60);
+#endif
+    scroll = lv_obj_create(tile);
+    lv_obj_remove_style_all(scroll);
+    lv_obj_set_size(scroll, 344, 244);
+    lv_obj_align(scroll, LV_ALIGN_TOP_MID, 0, 101);
+    lv_obj_set_scroll_dir(scroll, LV_DIR_VER);
+    lv_obj_add_flag(scroll, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+    lv_obj_set_scrollbar_mode(scroll, LV_SCROLLBAR_MODE_ACTIVE);
+    lv_obj_set_style_bg_color(scroll, lv_color_hex(0xb69aff), LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(scroll, LV_OPA_COVER, LV_PART_SCROLLBAR);
+    lv_obj_set_style_width(scroll, 3, LV_PART_SCROLLBAR);
+    body = lv_label_create(scroll);
+    lv_label_set_text_static(body, "");
+    lv_obj_set_width(body, 328);
+    lv_obj_set_x(body, 6);
+    lv_label_set_long_mode(body, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(body, lv_color_hex(0xeee9ff), 0);
+    lv_obj_set_style_text_line_space(body, 6, 0);
+    lv_obj_set_style_text_align(body, LV_TEXT_ALIGN_LEFT, 0);
+    older = control(-89, LV_SYMBOL_LEFT " Prima");
+    refresh = control(0, LV_SYMBOL_REFRESH);
+    newer = control(89, "Dopo " LV_SYMBOL_RIGHT);
+}
+
+lv_obj_t *muse_latest_reply_tile(void) { return tile; }
+
+void muse_latest_reply_set_visible(bool active)
+{
+    if (active == visible) return;
+    visible = active;
+    clear_history();
+    if (active) fetch();
+}
+
+#ifdef POD_SIMULATOR
+#include "sim_history.h"
+#else
+void muse_latest_reply_tick(void)
+{
+    if (!tile) return;
+    if (atomic_exchange(&forgotten, false)) {
+        clear_history();
+        if (visible) show("Account cambiato. Riapri la cronologia.");
+        return;
+    }
+    if (!visible || !request) return;
+    if (!atomic_load(&complete)) {
+        if (lv_tick_elaps(started) < TIMEOUT_MS) return;
+        stop_request();
+        show("Tempo scaduto. Riprova.");
+        return;
+    }
+    int code = status;
+    pod_page_t page = code == 200 ? parse_page(response, used, &cursor, &more, &messages[count]) : PAGE_ERROR;
+    if (code != MUSE_LINK_REQ_TOO_LARGE) request = 0;
+    stop_request();
+    if (page == PAGE_MESSAGE) {
+        pod_message_t *row = &messages[count];
+        prepare_text(row);
+        index_now = count++;
+        show(NULL);
+    } else if (page == PAGE_SKIP && ++skipped < 8) {
+        fetch();
+    } else if (page == PAGE_END) {
+        show(count ? NULL : "Nessun messaggio.");
+    } else {
+        show(code == 403 ? "Accesso alla chat non consentito." :
+             code == MUSE_LINK_REQ_TOO_LARGE ? "Messaggio troppo grande per il POD." :
+             "Cronologia non disponibile. Riprova.");
+    }
+}
+#endif
