@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>musePOD · Console</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="brand"><i></i>muse<b>POD</b></div><div class="tag">CONSOLE</div><div id="account" hidden><span id="role"></span><button id="logout" class="ghost">Esci</button></div></header>
+<main>
+<section id="auth" hidden>
+<div class="art" aria-hidden="true"><div class="orbit"><div class="dial"><i></i><div class="eyes"></div><small>muse<b>POD</b></small></div></div></div>
+<div class="box login">
+<small id="step">01 / 02　 ACCESSO</small>
+<h1 id="welcome">Il tuo spazio POD</h1>
+<p id="guide">Usa il MAC del dispositivo registrato e la password del tuo account.</p>
+<form id="login">
+<label>Indirizzo MAC<input name="mac" placeholder="02:AB:CD:12:34:56" autocomplete="username" maxlength="17" required></label>
+<label>Password<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
+<button>Continua　→</button></form>
+<form id="verify" hidden>
+<label>Codice monouso<input name="code" class="otp" placeholder="000000" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+<button>Accedi</button><button type="button" class="ghost" id="back">Ricomincia</button></form>
+<div class="fine">Servono entrambi i fattori. Il codice resta valido per 90 secondi.</div>
+</div></section>
+<section id="home" hidden>
+<div class="intro"><small id="identity"></small><h1 id="label"></h1></div>
+<nav id="tabs"></nav>
+<div id="view"></div>
+</section>
+</main>
+<div role="status" id="notice" hidden></div>
+<dialog id="result"><h2>Associa il POD</h2><p id="instructions"></p><pre id="credentials"></pre><p>Salva questi dati ora e consegnali solo al proprietario. Il codice scade tra 15 minuti.</p><button id="done">Ho salvato i dati</button></dialog>
+<script type="module" src="/app.js"></script>
+</body></html>

@@ -1,0 +1,19 @@
+services:
+  backend:
+    build: ./cloud
+    restart: unless-stopped
+    expose: ["3000"]
+    environment:
+      POD_CONFIG: ${POD_CONFIG:?Set POD_CONFIG before deployment}
+    volumes:
+      - pod-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+volumes:
+  pod-data:
