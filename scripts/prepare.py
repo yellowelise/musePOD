@@ -1,7 +1,7 @@
 from pathlib import Path
 from brands import with_brands
 from dial import with_dial
-from face import compact_home, face_layout
+from face import BOTTOM_X, BOTTOM_Y, TOP_X, TOP_Y, compact_home, face_layout
 src = Path.home() / 'musepod/sdk/esp32/simulator/src'
 main = src/'main.c'
 data = main.read_text()
@@ -26,7 +26,7 @@ end = data.index('} else if', start)
 profile = data[start:end]
 if 's_board.rim_talk_blue' not in profile:
     profile = profile.replace('s_board.rim_controls = true;', 's_board.rim_controls = true;\n        s_board.rim_talk_blue = true;')
-for key, x, y in (('talk', 172, -128), ('speaker', -172, -128), ('power', -172, 128)):
+for key, x, y in (('talk', TOP_X, TOP_Y), ('speaker', -TOP_X, TOP_Y), ('power', -BOTTOM_X, BOTTOM_Y)):
     line = next(row for row in profile.splitlines() if f's_board.{key}_hint =' in row)
     profile = profile.replace(line, f'        s_board.{key}_hint = (muse_button_hint_t){{ LV_ALIGN_CENTER, {x}, {y} }};')
 data = data[:start] + profile + data[end:]

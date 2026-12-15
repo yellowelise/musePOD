@@ -1,5 +1,10 @@
 """Layout for the 466 px TriviaPOD, applied to generated SDK sources."""
 
+# Project the button centers in web/style.css onto the 214 px display radius.
+# The two upper keys sit at ±44° from twelve o'clock, the red key at -133°.
+TOP_X, TOP_Y = 149, -154
+BOTTOM_X, BOTTOM_Y = 157, 146
+
 
 def replace_once(source, old, new):
     if source.count(old) != 1:
@@ -21,13 +26,14 @@ def face_layout(ui):
     ui = replace_once(ui, '#define RIM_ICON_PX 32', '#define RIM_ICON_PX 20')
     ui = replace_once(ui, '#define RIM_ICON_BOX 36', '#define RIM_ICON_BOX 24')
     ui = replace_once(ui, '''    muse_icon_create(box, glyph, RIM_ICON_PX, color);
-    lv_obj_align(box, pos->align, pos->x, pos->y);''', '''    lv_obj_t *icon = muse_icon_create(box, glyph, RIM_ICON_PX, color);
+    lv_obj_align(box, pos->align, pos->x, pos->y);''', f'''    lv_obj_t *icon = muse_icon_create(box, glyph, RIM_ICON_PX, color);
 #if MUSE_HOME_UI
     (void)icon;
 #else
     lv_obj_set_style_text_font(icon, &lv_font_montserrat_16, 0);
 #endif
-    lv_obj_align(box, LV_ALIGN_CENTER, pos->x < 0 ? -172 : 172, pos->y < 0 ? -128 : 128);''')
+    int x = pos->y < 0 ? {TOP_X} : {BOTTOM_X};
+    lv_obj_align(box, LV_ALIGN_CENTER, pos->x < 0 ? -x : x, pos->y < 0 ? {TOP_Y} : {BOTTOM_Y});''')
     ui = replace_once(ui, '    muse_icon_set(lv_obj_get_child(box, 0), glyph, RIM_ICON_PX, color);',
                       '''    lv_obj_t *img = lv_obj_get_child(box, 0);
     muse_icon_set(img, glyph, RIM_ICON_PX, color);

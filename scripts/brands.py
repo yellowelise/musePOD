@@ -1,6 +1,7 @@
 """Embed the same 34 px provider badges into the two LVGL builds."""
 from pathlib import Path
 from PIL import Image
+from face import BOTTOM_X, BOTTOM_Y
 
 providers = {
     'muse': 'muse', 'google/gemini': 'gemini', 'openai/': 'openai',
@@ -57,11 +58,11 @@ static void brand_update(void) {
     if ui.count(anchor) != 1 or ui.count('    muse_latest_reply_tick();') != 1:
         raise RuntimeError('Unexpected SDK face layout')
     ui = ui.replace('static lv_obj_t *s_face;', '#include "pod_brands.h"\nstatic lv_obj_t *s_face;')
-    ui = ui.replace(anchor, anchor + '''
+    ui = ui.replace(anchor, anchor + f'''
     brand_view = lv_image_create(face);
     lv_obj_remove_flag(brand_view, LV_OBJ_FLAG_CLICKABLE);
-    lv_image_set_scale(brand_view, 196);
-    lv_obj_align(brand_view, LV_ALIGN_CENTER, 169, 128);
+    lv_image_set_scale(brand_view, 180);
+    lv_obj_align(brand_view, LV_ALIGN_CENTER, {BOTTOM_X}, {BOTTOM_Y});
     brand_current = NULL;
     brand_update();''')
     return ui.replace('    muse_latest_reply_tick();', '    muse_latest_reply_tick();\n    brand_update();')

@@ -71,14 +71,20 @@ int main(int argc, char **argv)
     assert(voice->lines == 6 && voice->w >= 270);
     assert(voice->y + voice->px / 2 + 8 <= voice->top);
     assert(fits_across(voice->w, voice->top + voice->h, s_ring_in));
-    lv_obj_t *hints[] = {s_ptt_hint, s_spk_hint, s_pwr_hint};
-    for (size_t i = 0; i < 3; i++) {
+    lv_obj_t *hints[] = {s_ptt_hint, s_spk_hint, s_pwr_hint, brand_view};
+    const float angles[] = {44, -44, -133, 133};
+    for (size_t i = 0; i < sizeof(hints) / sizeof(hints[0]); i++) {
         lv_area_t box;
         lv_obj_get_coords(hints[i], &box);
-        assert(lv_area_get_width(&box) == 24 && lv_area_get_height(&box) == 24);
-        int dx = abs(box.x1 + 12 - s_w / 2), dy = abs(box.y1 + 12 - s_h / 2);
-        assert(dx - 12 > voice->w / 2 && dx * dx + dy * dy >= 210 * 210);
-        assert((dx + 12) * (dx + 12) + (dy + 12) * (dy + 12) < s_w * s_w / 4);
+        int size = lv_area_get_width(&box);
+        assert(size == lv_area_get_height(&box) && size == (hints[i] == brand_view ? 34 : 24));
+        int x = box.x1 + size / 2 - s_w / 2, y = box.y1 + size / 2 - s_h / 2;
+        float rad = angles[i] * 0.017453293f;
+        assert(fabsf(x - 214 * sinf(rad)) < 1 && fabsf(y + 214 * cosf(rad)) < 1);
+        int half = hints[i] == brand_view ? (size * lv_image_get_scale(brand_view) + 511) / 512 : size / 2;
+        assert(y + half <= voice->top || abs(x) - half >= voice->w / 2);
+        assert(y + half <= s_answers[ANSWER_READ].top || abs(x) - half >= s_answers[ANSWER_READ].w / 2);
+        assert(hypotf(abs(x) + half, abs(y) + half) < s_w / 2);
     }
     int volume = muse_settings_volume();
     turn(-45, 90);
