@@ -78,6 +78,11 @@ int main(int argc, char **argv)
         lv_obj_get_coords(hints[i], &box);
         int size = lv_area_get_width(&box);
         assert(size == lv_area_get_height(&box) && size == (hints[i] == brand_view ? 34 : 24));
+        if (hints[i] != brand_view) {
+            lv_obj_t *icon = lv_obj_get_child(hints[i], 0);
+            assert(lv_obj_get_style_text_font(icon, LV_PART_MAIN) == &lv_font_montserrat_20);
+            assert(lv_obj_get_width(icon) <= size && lv_obj_get_height(icon) <= size);
+        }
         int x = box.x1 + size / 2 - s_w / 2, y = box.y1 + size / 2 - s_h / 2;
         float rad = angles[i] * 0.017453293f;
         assert(fabsf(x - 214 * sinf(rad)) < 1 && fabsf(y + 214 * cosf(rad)) < 1);

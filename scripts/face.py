@@ -23,23 +23,19 @@ def compact_home(home):
 def face_layout(ui):
     # Keep the board's left/right mapping. The glyph centers sit at radius
     # 214, with room for an arc just outside and a 288 px reading column.
-    ui = replace_once(ui, '#define RIM_ICON_PX 32', '#define RIM_ICON_PX 20')
+    # Use native 24 px masks on the simulator and the SDK's 20 px symbols
+    # on the device. Keep the boxes fixed so the button centers stay put.
+    ui = replace_once(ui, '#define RIM_ICON_PX 32', '#define RIM_ICON_PX 24')
     ui = replace_once(ui, '#define RIM_ICON_BOX 36', '#define RIM_ICON_BOX 24')
-    ui = replace_once(ui, '''    muse_icon_create(box, glyph, RIM_ICON_PX, color);
-    lv_obj_align(box, pos->align, pos->x, pos->y);''', f'''    lv_obj_t *icon = muse_icon_create(box, glyph, RIM_ICON_PX, color);
-#if MUSE_HOME_UI
-    (void)icon;
-#else
-    lv_obj_set_style_text_font(icon, &lv_font_montserrat_16, 0);
-#endif
-    int x = pos->y < 0 ? {TOP_X} : {BOTTOM_X};
+    ui = replace_once(ui, '    lv_obj_align(box, pos->align, pos->x, pos->y);',
+                      f'''    int x = pos->y < 0 ? {TOP_X} : {BOTTOM_X};
     lv_obj_align(box, LV_ALIGN_CENTER, pos->x < 0 ? -x : x, pos->y < 0 ? {TOP_Y} : {BOTTOM_Y});''')
     ui = replace_once(ui, '    muse_icon_set(lv_obj_get_child(box, 0), glyph, RIM_ICON_PX, color);',
                       '''    lv_obj_t *img = lv_obj_get_child(box, 0);
     muse_icon_set(img, glyph, RIM_ICON_PX, color);
 #if MUSE_HOME_UI
     /* The muted speaker only ships with a 32 px mask. */
-    lv_image_set_scale(img, glyph == MUSE_ICON_VOLUME_OFF ? 160 : 256);
+    lv_image_set_scale(img, glyph == MUSE_ICON_VOLUME_OFF ? RIM_ICON_PX * 256 / 32 : 256);
 #endif''')
     # The simulator's home used to reserve an entire column for the volume disc.
     ui = replace_once(ui, '        s_canvas_px = s_hg.muse_px;', '''        if (muse_board->rim_controls) {
