@@ -35,7 +35,7 @@ def identity():
 
 
 def call(route, data=None):
-    if route not in ('device','claim','choose','chat','history'):
+    if route not in ('device','claim','choose','chat','history','image'):
         raise ValueError('Invalid device operation')
     cfg=identity()
     base=cfg['origin']
@@ -49,7 +49,7 @@ def call(route, data=None):
     client=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=certifi.where())))
     req=urllib.request.Request(base+'/api/'+route,body,headers)
     try:
-        with client.open(req,timeout=52 if route=='chat' else 8) as r:
+        with client.open(req,timeout=52 if route=='chat' else 25 if route=='image' else 8) as r:
             result=json.load(r)
     except urllib.error.HTTPError as e:
         try: error=json.load(e).get('error')
@@ -79,4 +79,5 @@ def handle(action,body):
     if action=='choose': return call('choose',{'model':data.get('model')})
     if action=='chat': return call('chat',{'model':data.get('model'),'text':data.get('text')})
     if action=='history': return call('history')
+    if action=='image': return call('image',{'id':data.get('id')})
     raise ValueError

@@ -1,0 +1,1 @@
+The 34 px provider badges use [Lobe Icons](https://github.com/lobehub/lobe-icons) from @lobehub/icons-static-svg 1.107.0 under the included MIT license, rendered on a white circle for the dark dial. Brand marks belong to their respective owners. The Muse badge uses the two eyes from the musePOD console artwork.

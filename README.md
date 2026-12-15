@@ -80,7 +80,11 @@ In **Aspetto e animazioni** scegli il tema e regola l’avatar dal 50% al 100%. 
 4. In **Chiavi** puoi impostare una chiave OpenRouter privata. Ha precedenza la chiave del POD, poi quella dell’utente, poi quella di sistema se abilitata dal superadmin. Una chiave rifiutata non provoca un secondo addebito su un’altra chiave.
 5. Seleziona un modello in **Il mio POD** oppure nel simulatore. Il superadmin gestisce il catalogo in **Modelli AI**. Disattivando un modello i POD interessati tornano a Muse.
 
-OpenRouter gestisce le richieste **testuali** del simulatore e della chat USB del firmware aggiornato. Il tasto vocale fisico e la cronologia nativa della scheda continuano a usare Muse. Il lettore virtuale mostra le ultime 10 coppie domanda e risposta del modello. Il server conserva fino a 50 coppie cifrate per POD e modello e usa al massimo le ultime quattro per il contesto. Puoi cancellarle dalla console. Le conversazioni Muse restano separate. Vedi le [istruzioni di installazione del backend](cloud/README.md).
+In **Modelli AI → Modifica e prova** puoi sostituire il modello della categoria, cambiare le istruzioni e scegliere l’effort disponibile. La prova a pagamento invia un esempio di categoria due volte, in testo e in JSON. Controlla contenuto, struttura, tempo e costo comunicato da OpenRouter. Il salvataggio sposta i POD interessati sul nuovo modello con una chat separata. Il logo in basso a destra segue la selezione. Per i marchi senza icona dedicata appare OpenRouter.
+
+Scegli **Immagini → FLUX.2 Klein 4B** e invia una descrizione dalla console, dal simulatore o dalla chat USB. Ogni richiesta genera un’immagine a pagamento. Nel simulatore tocca l’anteprima per tornare all’avatar. Sulla scheda fisica compare una conferma. In **Galleria** puoi aprire, scaricare ed eliminare fino a 30 immagini per POD. La prova amministrativa scarta l’immagine di test.
+
+Il tasto vocale fisico e la cronologia nativa della scheda continuano a usare Muse. Il logo sulla scheda si aggiorna con **AI / 2FA** o all’invio di un messaggio USB. Il lettore virtuale mostra le ultime 10 coppie domanda e risposta del modello. Il server conserva fino a 50 coppie cifrate per POD e modello e usa al massimo le ultime quattro per il contesto testuale. Cancellare la chat dalla console lascia intatta la galleria. Le conversazioni Muse restano separate. Vedi le [istruzioni di installazione del backend](cloud/README.md).
 
 <details>
 <summary>Android non trova il PC</summary>

@@ -104,6 +104,7 @@ async function render(){
       if(reader)canvas.dataset.reader=reader
       else delete canvas.dataset.reader
       canvas.style.opacity=asleep?0:1
+      if(asleep||reader)closeImage()
     }catch(err){
       state('RICONNESSIONE')
       await new Promise(resolve=>setTimeout(resolve,1500))
@@ -120,6 +121,25 @@ import {api,record} from './live.js'
 let real=false, online=false, busy=false, capture, serial=0, polling, previous=''
 let cloudModel='muse',cloudName='',cloudBusy=false,cloudTimer,codeTimer,codeEpoch=0
 const alternate=()=>real&&!pod&&cloudModel!=='muse'
+function closeImage(){
+  const image=$('podImage')
+  if(!image.hidden){image.hidden=true;image.removeAttribute('src')}
+}
+$('podImage').onclick=closeImage
+$('podImage').onkeydown=e=>{if(['Enter',' ','Escape'].includes(e.key))closeImage()}
+async function showImage(id){
+  const result=await api('cloud/image',JSON.stringify({id}))
+  if(!result.data||!['image/png','image/jpeg','image/webp'].includes(result.mime))throw Error('Apri la galleria della console per vedere l’immagine.')
+  const img=new Image()
+  img.className='generated'
+  img.src='data:'+result.mime+';base64,'+result.data
+  img.alt='Immagine generata · tocca per vederla sul POD'
+  img.onclick=()=>{$('podImage').src=img.src;$('podImage').hidden=false}
+  await img.decode()
+  $('log').append(img)
+  $('log').scrollTop=$('log').scrollHeight
+  img.onclick()
+}
 function hideCode(){
   ++codeEpoch
   clearTimeout(codeTimer)
@@ -164,6 +184,7 @@ async function loadCloud(){
       $('provider').value=info.model
     }
     if(cloudModel!==info.model){
+      closeImage()
       closeHistory()
       $('log').replaceChildren()
       $('message').value=''
@@ -176,7 +197,9 @@ async function loadCloud(){
       send('face=idle','level=0','caption=')
       check()
     }
-    $('cloudNote').textContent=alternate()?(info.source==='none'?'Configura una chiave su Console POD.':'OpenRouter · chat di testo · chiave '+({system:'di sistema',user:'utente',pod:'del POD'}[info.source]||'')):''
+    const active=models.find(m=>m.id===cloudModel)
+    const purpose=active?.kind==='image'?'immagini a pagamento · salvate in Galleria':'chat di testo'
+    $('cloudNote').textContent=alternate()?(info.source==='none'?'Configura una chiave su Console POD.':'OpenRouter · '+purpose+' · chiave '+({system:'di sistema',user:'utente',pod:'del POD'}[info.source]||'')):''
   }catch{$('cloudNote').textContent='Console non raggiungibile.'}
   finally{cloudBusy=false;controls()}
 }
@@ -261,6 +284,7 @@ async function check(action='status',body=''){
 }
 function switchMode(useMuse){
   if(pod||opening||((held||busy)&&real))return
+  closeImage()
   closeHistory()
   hideCode()
   clearInterval(cloudTimer)
@@ -306,6 +330,7 @@ $('chat').onsubmit=e=>{
   ask(msg)
 }
 async function ask(body){
+  closeImage()
   busy=true
   controls()
   clearTimeout(timer)
@@ -317,6 +342,7 @@ async function ask(body){
     const result=pod?await pod.chat(body):alternate()?await api('cloud/chat',JSON.stringify({model:cloudModel,text:body})):await api(voice?'voice':'chat',body)
     if(!result.reply)throw Error(result.error||'Nessuna risposta')
     line('Muse',result.reply)
+    if(result.imageId)await showImage(result.imageId).catch(()=>line('Sistema','Anteprima non disponibile. Apri Galleria nella console.'))
     const caption=result.reply.replace(/[\x00-\x1f]/g,' ').slice(0,100)
     state('RISPOSTA','face=speaking','caption='+caption)
     const local=window.speechSynthesis?.getVoices().find(v=>v.localService&&v.lang.startsWith('it'))

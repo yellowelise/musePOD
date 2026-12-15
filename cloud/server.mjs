@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createHash,randomBytes,randomInt,createCipheriv,createDecipheriv,scrypt,timingSafeEqual} from 'node:crypto'
 import {promisify} from 'node:util'
 import {pathToFileURL} from 'node:url'
+import {catalogEntries,imageRequest,probe,raster,textRequest} from './ai.mjs'
 
 const seeds=JSON.parse(readFileSync(new URL('./models.json',import.meta.url)))
 const str=(v,max=200)=>typeof v==='string' && v.length<=max ? v.trim() : ''
@@ -58,6 +59,12 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
     run('INSERT INTO settings VALUES(?,?)','check',seal('check','ok'))
   })
   if(open('check',one("SELECT value FROM settings WHERE id='check'").value)!=='ok')throw Error('Chiave non valida')
+  if(!all('PRAGMA table_info(models)').some(c=>c.name==='router'))transaction(()=>{
+    db.exec("ALTER TABLE models ADD COLUMN router TEXT; ALTER TABLE models ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'; ALTER TABLE models ADD COLUMN effort TEXT NOT NULL DEFAULT 'auto'; UPDATE models SET router=id;")
+    const flux='black-forest-labs/flux.2-klein-4b'
+    run("INSERT INTO models(id,router,name,category,prompt,kind) VALUES(?,?,'FLUX.2 Klein 4B','Immagini','','image')",flux,flux)
+    db.exec('CREATE TABLE images(id TEXT PRIMARY KEY,mac TEXT REFERENCES pods(mac),model TEXT,ts INTEGER,prompt TEXT,mime TEXT,payload TEXT); CREATE INDEX gallery ON images(mac,ts)')
+  })
   const sessions=new Map(),pending=new Map(),rates=new Map(),busy=new Set()
   const gc=setInterval(()=>{
     for(const map of [sessions,pending,rates])for(const [k,v] of map)if(v.until<=now())map.delete(k)
@@ -73,25 +80,47 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
   }
   const system=()=>one("SELECT value FROM settings WHERE id='system'")?.value
   const device=mac=>one('SELECT p.*,u.admin,u.private AS personal,u.pass FROM pods p JOIN users u ON u.id=p.uid WHERE mac=?',mac)
-  const enabled=()=>all('SELECT id,name,category FROM models WHERE enabled=1 ORDER BY rowid')
+  const enabled=()=>all('SELECT id,router,name,category,kind,effort FROM models WHERE enabled=1 ORDER BY rowid')
   const details=d=>({mac:d.mac,label:d.label,kind:d.kind,model:d.model,active:!!d.active,shared:!!d.shared,
     source:d.private?'pod':d.personal?'user':d.shared&&system()?'system':'none',
     hasPod:!!d.private,hasUser:!!d.personal,models:enabled()})
   async function router(path,opts={}){
     try{
       const r=await remote('https://openrouter.ai/api/v1/'+path,{...opts,redirect:'error',signal:AbortSignal.timeout(45000)})
-      check(r.ok,502,({401:'Chiave OpenRouter non valida.',402:'Credito insufficiente.',429:'Limite OpenRouter raggiunto.'})[r.status]||'Servizio OpenRouter non disponibile.')
-      return await r.json()
+      if(!r.ok)throw Object.assign(Error(({400:'Parametri rifiutati da OpenRouter.',401:'Chiave OpenRouter non valida.',402:'Credito insufficiente.',403:'Richiesta rifiutata.',404:'Nessun endpoint compatibile.',429:'Limite OpenRouter raggiunto.'})[r.status]||'Servizio OpenRouter non disponibile.'),{status:502,stop:[401,402,403,429].includes(r.status)})
+      const chunks=[]
+      let size=0
+      for await(const chunk of r.body){
+        size+=chunk.length
+        check(size<=10*1024*1024,502,'Risposta troppo grande.')
+        chunks.push(chunk)
+      }
+      let data
+      try{data=JSON.parse(Buffer.concat(chunks))}catch{check(false,502,'OpenRouter ha inviato JSON non valido.')}
+      check(data&&!data.error,502,'Errore nella risposta OpenRouter.')
+      return data
     }catch(e){if(e.status===502)throw e;check(false,502,'OpenRouter non raggiungibile.')}
   }
-  let catalogue=[],refreshAt=0
-  async function catalog(){
-    if(refreshAt<now()){
-      const {data}=await router('models')
-      catalogue=data.filter(m=>m.architecture?.output_modalities?.includes('text')&&m.architecture?.input_modalities?.includes('text')&&m.id.includes('/')&&!m.id.startsWith('openrouter/')).map(m=>({id:m.id,name:m.name,input:Number(m.pricing.prompt)*1e6,output:Number(m.pricing.completion)*1e6})).filter(m=>m.input>=0&&m.output>=0)
-      refreshAt=now()+3600000
+  const catalogues=new Map()
+  async function catalog(kind){
+    check(['text','image'].includes(kind))
+    if(!(catalogues.get(kind)?.until>now())){
+      const {data}=await router(kind==='image'?'images/models':'models')
+      check(Array.isArray(data),502,'Catalogo non disponibile.')
+      catalogues.set(kind,{entries:catalogEntries(data,kind),until:now()+3600000})
     }
-    return catalogue
+    return catalogues.get(kind).entries
+  }
+  function sender(d,kind){
+    const source=details(d).source
+    check(source!=='none',409,'Configura una chiave OpenRouter.')
+    const secret=d.private?open('pod'+d.mac,d.private):d.personal?open('user'+d.uid,d.personal):open('system',system())
+    return body=>{
+      limit('chat'+d.mac,12)
+      if(source==='system'){limit('pool',60);limit('shared'+d.mac,100,86400000)}
+      if(kind==='image')limit('image'+d.mac,3)
+      return router(kind==='image'?'images':'chat/completions',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify(body)})
+    }
   }
   const fields='mac,uid,label,kind,active,shared,model,seen,calls,token IS NOT NULL AS paired'
   async function api(route,b,req,res){
@@ -138,7 +167,7 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
         const c=pending.get(mac)
         return {...details(d),otp:c&&c.token===d.token&&c.until>now()?{code:c.code,seconds:Math.ceil((c.until-now())/1000)}:null}
       }
-      check(['chat','choose','history'].includes(route),403)
+      check(['chat','choose','history','image'].includes(route),403)
     }else{
       check(session&&session.until>now(),401,'Accesso richiesto.')
       d=device(session.mac)
@@ -178,6 +207,19 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
       run('DELETE FROM turns WHERE mac=? AND model=?',d.mac,d.model)
       return {ok:true}
     }
+    if(route==='images'){
+      const list=all('SELECT id,model,ts,prompt FROM images WHERE mac=? ORDER BY ts DESC',d.mac)
+      return {images:list.map(i=>({...i,prompt:open('caption'+d.mac+i.id,i.prompt)}))}
+    }
+    if(route==='image'){
+      const item=one('SELECT mime,payload FROM images WHERE mac=? AND id=?',d.mac,str(b.id))
+      check(item,404,'Immagine non trovata.')
+      return {mime:item.mime,data:open('image'+d.mac+b.id,item.payload)}
+    }
+    if(route==='removeimage'){
+      check(run('DELETE FROM images WHERE mac=? AND id=?',d.mac,str(b.id)).changes,404)
+      return {ok:true}
+    }
     if(route==='chat'){
       check(b.model===d.model,409,'Il modello è cambiato. Aggiorna il POD.')
       if(d.model==='muse')return {local:true,model:'muse'}
@@ -185,31 +227,31 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
       check(model,403,'Modello non disponibile.')
       const input=str(b.text,6000)
       check(input);check(!busy.has(d.mac),409,'Risposta in corso.')
-      const source=details(d).source
-      check(source!=='none',409,'Configura una chiave OpenRouter.')
-      limit('chat'+d.mac,12)
-      if(source==='system'){limit('pool',60);limit('shared'+d.mac,100,86400000)}
-      const secret=d.private?open('pod'+d.mac,d.private):d.personal?open('user'+d.uid,d.personal):open('system',system())
+      const generate=sender(d,model.kind)
+      const imageMode=model.kind==='image'
+      if(imageMode)check(one('SELECT count(*) n FROM images WHERE mac=?',d.mac).n<30,409,'Galleria piena. Elimina una delle 30 immagini per continuare.')
       const conversation=d.mac+d.model
       const messages=[{role:'system',content:model.prompt+' Usa la lingua della domanda. Preferisci risposte concise.'}]
-      for(const r of all('SELECT question,answer FROM turns WHERE mac=? AND model=? ORDER BY id DESC LIMIT 4',d.mac,d.model).reverse()){
+      if(!imageMode)for(const r of all('SELECT question,answer FROM turns WHERE mac=? AND model=? ORDER BY id DESC LIMIT 4',d.mac,d.model).reverse()){
         messages.push({role:'user',content:open(conversation,r.question)},{role:'assistant',content:open(conversation,r.answer)})
       }
       messages.push({role:'user',content:input})
       busy.add(d.mac)
       try{
-        const result=await router('chat/completions',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},
-          body:JSON.stringify({model:d.model,messages,max_tokens:1200})})
-        const reply=str(result.choices?.[0]?.message?.content,24000)
+        const result=await generate(imageMode?imageRequest(model,input):textRequest(model,messages))
+        const image=imageMode&&raster(result),imageId=imageMode?random(16):undefined
+        check(!imageMode||image,502,'Immagine assente, non valida o superiore a 6 MiB.')
+        const reply=imageMode?'Immagine salvata nella galleria su pod.pubblica.app':str(result.choices?.[0]?.message?.content,24000)
         check(reply,502,'Risposta vuota. Riprova con un altro modello.')
         const current=device(d.mac)
         check(current.active&&current.model===model.id&&current.token===d.token,409,'Configurazione modificata.')
         transaction(()=>{
+          if(image)run('INSERT INTO images VALUES(?,?,?,?,?,?,?)',imageId,d.mac,model.router,now(),seal('caption'+d.mac+imageId,input),image.mime,seal('image'+d.mac+imageId,image.data))
           run('INSERT INTO turns(mac,model,question,answer,ts) VALUES(?,?,?,?,?)',d.mac,d.model,seal(conversation,input),seal(conversation,reply),now())
           run('DELETE FROM turns WHERE mac=? AND model=? AND id NOT IN (SELECT id FROM turns WHERE mac=? AND model=? ORDER BY id DESC LIMIT 50)',d.mac,d.model,d.mac,d.model)
           run('UPDATE pods SET calls=calls+1 WHERE mac=?',d.mac)
         })
-        return {reply,model:d.model}
+        return {reply,model:d.model,imageId}
       }finally{busy.delete(d.mac)}
     }
     if(route==='add'){
@@ -228,18 +270,32 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
     }
     check(admin,403,'Richiesto superadmin.')
     if(route==='admin')return {pods:all('SELECT '+fields+' FROM pods ORDER BY rowid'),models:all('SELECT * FROM models ORDER BY rowid'),system:!!system()}
-    if(route==='catalog')return {models:await catalog()}
-    if(route==='model'){
-      check(str(b.id)&&typeof b.enabled==='boolean')
-      if(!b.enabled)transaction(()=>{
-        run('UPDATE models SET enabled=0 WHERE id=?',b.id)
+    if(route==='catalog')return {models:await catalog(b.kind??'text')}
+    if(route==='model'&&b.enabled===false){
+      transaction(()=>{
+        check(run('UPDATE models SET enabled=0 WHERE id=?',str(b.id)).changes,404)
         run("UPDATE pods SET model='muse' WHERE model=?",b.id)
       })
-      else{
-        const m=(await catalog()).find(row=>row.id===b.id)
-        check(m&&str(b.category,60),400,'Verifica modello e categoria.')
-        run('INSERT INTO models VALUES(?,?,?,?,1) ON CONFLICT(id) DO UPDATE SET category=excluded.category,prompt=excluded.prompt,enabled=1',m.id,m.name,str(b.category,60),str(b.prompt,800))
-      }
+      return {ok:true}
+    }
+    if(route==='test'||route==='model'){
+      check(str(b.id)&&typeof b.enabled==='boolean')
+      const kind=b.kind??'text',effort=b.effort??'auto',prompt=str(b.prompt,800),category=str(b.category,60)
+      const m=(await catalog(kind)).find(row=>row.id===b.id)
+      check(m&&category&&(!b.prompt||prompt),400,'Verifica modello, categoria e istruzioni (massimo 800 caratteri).')
+      check(effort==='auto'||m.efforts.includes(effort),400,'Livello di ragionamento non supportato.')
+      if(route==='test')return probe({...m,router:m.id,category,prompt,effort},sender(d,kind))
+      const old=one('SELECT * FROM models WHERE id=?',str(b.previous))
+      check(!b.previous||old?.kind===kind,409,'Categoria cambiata. Ricarica la console.')
+      // Reusing a provider in another category must never reuse its conversation.
+      const taken=one('SELECT id FROM models WHERE id=?',m.id)||one('SELECT id FROM turns WHERE model=? LIMIT 1',m.id)
+      const id=old?.router===m.id?old.id:taken?m.id+'~'+random(6):m.id
+      transaction(()=>{
+        if(old){
+          run('UPDATE models SET id=?,router=?,name=?,category=?,prompt=?,effort=?,enabled=1 WHERE id=?',id,m.id,m.name,category,prompt,effort,old.id)
+          run('UPDATE pods SET model=? WHERE model=?',id,old.id)
+        }else run('INSERT INTO models(id,router,name,category,prompt,kind,effort) VALUES(?,?,?,?,?,?,?)',id,m.id,m.name,category,prompt,kind,effort)
+      })
       return {ok:true}
     }
     if(route==='manage'){
@@ -263,7 +319,7 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
   const server=http.createServer(async(req,res)=>{
     const send=(code,v)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(v))}
     res.setHeader('Cache-Control','no-store')
-    res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'")
+    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'")
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Referrer-Policy','no-referrer')
     try{

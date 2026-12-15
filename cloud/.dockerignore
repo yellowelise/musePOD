@@ -1,5 +1,6 @@
 *
 !server.mjs
+!ai.mjs
 !models.json
 !public/
 !public/**

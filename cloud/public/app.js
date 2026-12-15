@@ -103,16 +103,47 @@ function personal(){
     box('Muse sul dispositivo','Apri il POD per continuare la conversazione. Le chat di Muse restano sul suo servizio.',true)
     return
   }
-  const chat=box('Prova il modello','Invia testo a OpenRouter con la chiave attiva. Le conversazioni sono separate per POD e modello.',true)
+  const image=me.models.find(m=>m.id===me.model)?.kind==='image'
+  const chat=image?box('Genera un’immagine','Ogni descrizione crea un’immagine a pagamento con la chiave attiva. Il risultato viene salvato nella galleria privata del POD.',true):
+    box('Prova il modello','Invia testo a OpenRouter con la chiave attiva. Le conversazioni sono separate per POD e modello.',true)
   const answer=node('div',null,'answer')
-  const ask=formFor('Invia a OpenRouter',[field('text','Messaggio','textarea')],async body=>{
-    const result=await api('chat',{...body,model:me.model})
-    answer.textContent=result.reply
-    ask.reset()
+  const ask=formFor(image?'Genera e salva':'Invia a OpenRouter',[field('text',image?'Descrivi l’immagine':'Messaggio','textarea')],async body=>{
+    answer.textContent=image?'Generazione in corso…':'Attendo la risposta…'
+    try{
+      const result=await api('chat',{...body,model:me.model})
+      answer.textContent=result.reply
+      ask.reset()
+      if(result.imageId)await preview(answer,result.imageId,body.text)
+    }catch(e){answer.textContent=e.message}
   })
   chat.append(ask,answer,action('Cancella la cronologia del modello',async()=>{
     if(confirm('Eliminare i messaggi salvati per questo modello?'))await update('clear',{})
   }))
+}
+async function preview(parent,id,prompt){
+  const {mime,data}=await api('image',{id})
+  const img=node('img'),link=node('a','Scarica immagine')
+  img.src=link.href='data:'+mime+';base64,'+data
+  img.alt=prompt
+  link.download='musePOD-'+id+'.'+mime.split('/')[1]
+  parent.append(img,link)
+}
+async function gallery(){
+  const c=box('Galleria del POD','Le immagini restano private anche se cambi modello. Puoi conservarne 30 e scaricare gli originali prima di eliminarli.',true)
+  const {images}=await api('images')
+  c.append(node('p',images.length+' / 30 immagini'))
+  for(const item of images){
+    const pane=node('div',null,'answer')
+    const open=action('Apri',async()=>{
+      if(!pane.childElementCount)await preview(pane,item.id,item.prompt)
+      else pane.hidden=!pane.hidden
+      open.textContent=pane.hidden?'Apri':'Chiudi'
+    })
+    row(c,item.prompt,new Date(item.ts).toLocaleString('it-IT')+' · '+item.model,open,action('Elimina',async()=>{
+      if(confirm('Eliminare definitivamente questa immagine?'))await update('removeimage',{id:item.id})
+    }))
+    c.append(pane)
+  }
 }
 function keys(){
   for(const [scope,title,has] of [['pod','Questo POD',me.hasPod],['user','Il mio account',me.hasUser],...(admin?[['system','Sistema',admin.system]]:[])]){
@@ -161,27 +192,85 @@ function accounts(){
   pass.append(formFor('Cambia password',[pw],async b=>{await api('password',b);location.reload()}))
 }
 function models(){
-  const list=box('Modelli consentiti','Muse resta sempre disponibile. Se disattivi un modello, i POD che lo usano tornano a Muse.',true)
-  for(const m of admin.models)row(list,m.category+' · '+m.name,m.id,action(m.enabled?'Disattiva':'Attiva',async()=>{
-    if(!m.enabled||confirm('Riportare a Muse i POD che usano questo modello?'))await update('model',{...m,enabled:!m.enabled})
-  }))
-  const c=box('Catalogo OpenRouter','Modelli con ingresso e uscita testuali. Prezzi indicativi in dollari per milione di token, ingresso e uscita.',true)
-  c.append(action('Carica il catalogo',async()=>{
-    const {models}=await api('catalog')
-    const options=models.sort((a,b)=>a.name.localeCompare(b.name)).map(m=>[m.id,m.name+' · $'+Number(m.input.toFixed(4))+' / $'+Number(m.output.toFixed(4))])
-    c.lastChild.remove()
-    const prompt=field('prompt','Istruzioni facoltative','textarea')
-    prompt.firstElementChild.required=false
-    c.append(formFor('Abilita o aggiorna',[select('id','Modello',options),field('category','Categoria'),prompt],b=>update('model',{...b,enabled:true})))
-  }))
+  const list=box('Modelli per categoria','Se sostituisci un modello, i POD che lo usano passano al nuovo con una chat separata. Se lo disattivi tornano a Muse.',true)
+  const editor=node('div',null,'wide')
+  $('view').append(editor)
+  for(const m of admin.models){
+    row(list,m.category+' · '+m.name,[m.router,m.kind==='text'?'Effort '+m.effort:'Immagine',m.enabled?'Attivo':'Disattivato'].join(' · '),
+      action('Modifica e prova',()=>editModel(editor,m.kind,m)),
+      action(m.enabled?'Disattiva':'Attiva',async()=>{
+        if(!m.enabled||confirm('Riportare a Muse i POD che usano questo modello?'))
+          await update('model',{...m,previous:m.id,id:m.enabled?m.id:m.router,enabled:!m.enabled})
+      }))
+  }
+  const buttons=node('div',null,'actions')
+  buttons.append(action('+ Categoria testo',()=>editModel(editor,'text')),action('+ Categoria immagini',()=>editModel(editor,'image')))
+  list.append(buttons)
+}
+async function editModel(editor,kind,old){
+  const image=kind==='image'
+  const c=node('article',null,'box')
+  c.append(node('h2',old?'Modifica · '+old.category:'Nuova categoria'),node('p',image?'Modelli per la generazione di immagini. Controlla il prezzo per immagine su OpenRouter.':'Prezzi indicativi in USD per milione di token in ingresso e in uscita.'))
+  editor.replaceChildren(c)
+  editor.scrollIntoView({block:'start'})
+  const {models}=await api('catalog',{kind})
+  const options=models.sort((a,b)=>a.name.localeCompare(b.name)).map(m=>[m.id,m.name+(image?'':' · $'+Number(m.input.toFixed(4))+' / $'+Number(m.output.toFixed(4)))])
+  const selected=old&&models.find(m=>m.id===old.router)
+  if(!selected)options.unshift(['',old?'Modello non disponibile. Scegline un altro':'Scegli un modello'])
+  const choice=select('id','Modello OpenRouter',options,selected?.id||'')
+  const category=field('category','Categoria'),prompt=field('prompt',image?'Stile facoltativo':'Istruzioni facoltative','textarea')
+  category.firstElementChild.maxLength=60
+  category.firstElementChild.value=old?.category||''
+  prompt.firstElementChild.required=false
+  prompt.firstElementChild.maxLength=800
+  prompt.firstElementChild.value=old?.prompt||''
+  const effort=select('effort','Ragionamento · effort',[])
+  const status=node('p'),output=node('div',null,'checks')
+  output.setAttribute('aria-live','polite')
+  const data=b=>({...b,previous:old?.id,kind,enabled:true})
+  const form=formFor(old&&!old.enabled?'Salva e attiva':'Salva categoria',[category,choice,effort,prompt,status],b=>update('model',data(b)))
+  function settings(){
+    const m=models.find(m=>m.id===choice.firstElementChild.value)
+    const values=m?.efforts||[]
+    const input=effort.firstElementChild
+    input.replaceChildren(new Option('Automatico'+(m?.defaultEffort?' · '+m.defaultEffort:''),'auto'),...values.map(v=>new Option(v==='none'?'Disattivato':v,v)))
+    input.value=old?.router===m?.id&&values.includes(old?.effort)?old.effort:'auto'
+    effort.hidden=!values.length
+    status.textContent=m?[m.id,image?'Immagine':!values.length?'Effort non configurabile':'Effort configurabile',m.format?'JSON · '+m.format:''].filter(Boolean).join(' · '):''
+  }
+  choice.firstElementChild.onchange=settings
+  settings()
+  let version=0
+  form.oninput=()=>{version++;output.replaceChildren()}
+  const test=action(image?'Prova generazione':'Prova testo e JSON',async()=>{
+    if(!form.reportValidity())return
+    const current=version
+    output.textContent='Prova in corso…'
+    try{
+      const result=await api('test',data(Object.fromEntries(new FormData(form))))
+      if(current!==version)return
+      output.replaceChildren(node('p',result.task+(result.expected?' · Atteso «'+result.expected+'»':'')))
+      for(const r of result.rows){
+        const label={text:'Testo',image:'Immagine',json_schema:'Schema JSON',json_object:'Oggetto JSON',prompt:'JSON da istruzioni'}[r.type]
+        const summary=[r.ok?'Superato':'Da verificare',r.valid===false?'JSON non conforme':r.valid?'JSON conforme':'',r.ms+' ms',r.tokens!=null?r.tokens+' token':'',typeof r.cost==='number'?'$'+Number(r.cost.toFixed(7)):''].filter(Boolean)
+        row(output,label+' · '+summary.join(' · '),r.sample)
+      }
+    }catch(e){if(current===version)output.textContent=e.message}
+  })
+  const warning=me.source==='none'?'Configura una chiave per eseguire le prove.':
+    'Prova a pagamento con la chiave '+({system:'di sistema',user:'utente',pod:'del POD'}[me.source])+'. '+(image?'Genera e scarta una sola immagine.':'Due richieste di esempio verificano testo e JSON.')+' La prova non cambia la configurazione.'
+  form.lastChild.before(node('p',warning),test,output)
+  form.append(action('Annulla',()=>editor.replaceChildren()))
+  c.append(form)
+  editor.scrollIntoView({block:'start'})
 }
 function switchTab(name){
   tab=name
-  const views={'Il mio POD':personal,'Chiavi':keys,'Dispositivi':accounts}
+  const views={'Il mio POD':personal,'Galleria':gallery,'Chiavi':keys,'Dispositivi':accounts}
   if(admin)views['Modelli AI']=models
   $('tabs').replaceChildren(...Object.keys(views).map(n=>action(n,()=>switchTab(n),n===tab?'active':'ghost')))
   $('view').replaceChildren()
-  views[tab]()
+  run(null,views[tab])
 }
 async function refresh(){
   me=await api('me')

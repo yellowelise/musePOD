@@ -1,4 +1,6 @@
 [hidden]{display:none!important}
+#podImage{position:absolute;inset:4.08%;width:91.84%;height:91.84%;border-radius:50%;object-fit:cover;background:#000;pointer-events:auto;cursor:zoom-out}
+#log .generated{display:block;width:min(180px,100%);height:auto;margin:8px 0;border-radius:12px;cursor:zoom-in}
 #podProvider>a{font-size:13px;font-weight:700;color:#3354b3}
 #podProvider{margin:12px 0;padding:14px;background:#f3f6fc;border:1px solid #dfe7f2;border-radius:16px;display:grid;gap:7px}
 .providerTop,#claimPod{display:flex;align-items:center;justify-content:space-between;gap:6px}

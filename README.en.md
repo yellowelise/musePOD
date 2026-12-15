@@ -80,7 +80,11 @@ In **Aspetto e animazioni**, choose a theme and adjust the avatar from 50% to 10
 4. Under **Chiavi**, add a private OpenRouter key if desired. The POD key takes priority, followed by the account key, then the system key if authorized by the superadmin. A rejected key does not trigger a retry with a different key.
 5. Select a model under **Il mio POD** or in the simulator. The superadmin manages the catalog under **Modelli AI**. Disabling a model returns affected PODs to Muse.
 
-OpenRouter supports **text** in the simulator and over USB with the updated firmware. The physical voice button and native history reader still use Muse. The virtual reader shows the last 10 exchanges for the selected model. The server keeps up to 50 encrypted exchanges per POD and model, using the last four as context. You can clear them in the console. Muse conversations stay separate. See the [backend deployment guide](cloud/README.md).
+Under **Modelli AI → Modifica e prova**, replace a category’s model, edit its instructions and select a supported reasoning effort. The paid test sends a category example twice, once in plain text and once as JSON. It checks the answer and schema and reports latency and cost when available. Saving a replacement moves affected PODs to the new model with a separate chat. The bottom-right badge shows the selected engine or OpenRouter for brands without a dedicated icon.
+
+Select **Immagini → FLUX.2 Klein 4B** and send a description from the console, simulator or USB chat. Each request generates a paid image. Tap the dial preview to return to the avatar. The physical board shows a confirmation. Open **Galleria** to view, download or delete up to 30 images per POD. The admin test discards its sample image.
+
+The physical voice button and native history reader still use Muse. The board badge refreshes on **AI / 2FA** or a USB text turn. The virtual reader shows the last 10 exchanges for the selected model. The server keeps up to 50 encrypted exchanges per POD and model, using the last four as text context. Clearing a chat in the console leaves the gallery intact. Muse conversations stay separate. See the [backend deployment guide](cloud/README.md).
 
 <details>
 <summary>Android cannot find the PC</summary>

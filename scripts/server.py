@@ -43,6 +43,9 @@ class View:
         motion = headers.get('X-Muse-Motion')
         personal = headers.get('X-Muse-Avatar')=='personal'
         mode = headers.get('X-Muse-Chat', 'live' if personal else 'demo')
+        brand = mode[3:] if mode.startswith('ai-') else 'muse'
+        if re.fullmatch(r'[\w.:/~+-]{1,200}',brand):
+            proc.stdin.write(f'brand={brand[:95]}\n'.encode())
         if mode == 'demo' and 'face=speaking' in commands:
             for command in commands:
                 if command.startswith('caption=') and command[8:]:

@@ -21,6 +21,7 @@ static atomic_bool busy;
 static atomic_uint epoch;
 static portMUX_TYPE guard = portMUX_INITIALIZER_UNLOCKED;
 static char code[7], model[52];
+static char engine[52]="muse";
 static int64_t deadline;
 static unsigned displayed;
 
@@ -62,6 +63,7 @@ void pod_cloud_forget(void)
     portENTER_CRITICAL(&guard);
     memset(code,0,sizeof code);
     model[0]=0;
+    strcpy(engine,"muse");
     deadline=0;
     portEXIT_CRITICAL(&guard);
 }
@@ -133,6 +135,11 @@ static void worker(void *arg)
         bool paired=load_token(token);
         if(paired)info=post(API "device",token,mac,NULL,NULL,NULL);
         const char *id=field(info,"model");
+        if(id||!paired){
+            portENTER_CRITICAL(&guard);
+            if(w->epoch==atomic_load(&epoch))strlcpy(engine,id?id:"muse",sizeof engine);
+            portEXIT_CRITICAL(&guard);
+        }
         if(w->action==CHECK){
             cJSON *otp=cJSON_GetObjectItemCaseSensitive(info,"otp");
             const char *digits=field(otp,"code");
@@ -203,6 +210,16 @@ void pod_cloud_text(char *text)
 }
 
 bool pod_cloud_check(void){return start(CHECK,NULL);}
+
+/* Read by the LVGL thread after a console refresh or a wired turn. */
+const char *pod_brand_id(void)
+{
+    static char snapshot[sizeof engine];
+    portENTER_CRITICAL(&guard);
+    strcpy(snapshot,engine);
+    portEXIT_CRITICAL(&guard);
+    return snapshot;
+}
 
 unsigned pod_cloud_screen(char *out,size_t cap)
 {

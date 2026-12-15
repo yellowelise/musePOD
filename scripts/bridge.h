@@ -1,6 +1,7 @@
 /* Framebuffer bridge for the Muse SDL simulator, one request per frame. */
 #include <unistd.h>
 static FILE *frames;
+void pod_brand_set(const char *id);
 void sim_history_state(FILE *out);
 bool sim_history_read(FILE *in, unsigned id, int rows);
 static int pod_init(void) {
@@ -17,6 +18,11 @@ static int stream_pod(void) {
         int rows;
         if (sscanf(line, "pod_history %u %d", &id, &rows) == 2) {
             if (!sim_history_read(stdin, id, rows)) return 1;
+            continue;
+        }
+        if (!strncmp(line,"brand=",6)) {
+            line[strcspn(line,"\r\n")]=0;
+            pod_brand_set(line+6);
             continue;
         }
         if (!strcmp(line, "pod_rgb\n")) {

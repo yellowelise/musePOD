@@ -55,5 +55,11 @@ dialog{max-width:min(94vw,520px)}dialog::backdrop{background:#020814c9}
 pre,.answer{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
 pre{background:var(--base);padding:16px;border-radius:12px;color:var(--mint)}
 .answer{line-height:1.6;margin:14px 0}
+.answer img{display:block;width:min(100%,560px);max-height:65vh;object-fit:contain;object-position:left;border-radius:14px;margin:12px 0}
+.answer a,.checks h3{color:var(--mint)}
+.checks:empty{display:none}
+.checks{background:var(--base);padding:16px;border-radius:12px;overflow-wrap:anywhere}
+.checks .row{padding:9px 0}
+.box form{grid-template-columns:minmax(0,1fr)}
 [hidden]{display:none!important}
 @media(max-width:800px){header,main{padding:0 18px}header{height:72px}#auth{display:flex;flex-direction:column;justify-content:center;min-height:0;padding:24px 0}.art{width:155px}.dial small,.dial i,.tag{display:none}.dial{border-width:5px}.login{width:100%;max-width:450px}#view{grid-template-columns:1fr}.box{padding:21px}.brand{font-size:20px}#account{gap:7px;font-size:12px}nav button{padding:10px 12px}}
