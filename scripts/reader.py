@@ -2,6 +2,7 @@
 import asyncio
 import struct
 from chat_history import read_history
+import cloud_client
 
 
 class Reader:
@@ -32,16 +33,18 @@ class Reader:
         if not ticket:
             self.close()
             return
-        owner = live.service._routable() if mode == 'live' and live.service else None
+        ai = mode.startswith('ai-') and chat == 'pod'
+        owner = live.service._routable() if (mode=='live' or mode.startswith('ai-')) and not ai and live.service else None
         key = (ticket, chat, mode, owner)
         if self.active != key:
             self.close()
             self.active = key
             if mode == 'demo':
                 return self.send(pipe, ticket, self.demo if chat == 'pod' and self.demo else -3)
-            if not owner:
+            if not ai and not owner:
                 return self.send(pipe, ticket, -2)
-            task = asyncio.wait_for(read_history(live.service, {'chat': chat}), 18)
+            job = asyncio.to_thread(cloud_client.call,'history') if ai else read_history(live.service, {'chat': chat})
+            task = asyncio.wait_for(job, 18)
             self.job = asyncio.run_coroutine_threadsafe(task, live.loop)
         if self.job and self.job.done():
             try:
@@ -49,5 +52,5 @@ class Reader:
             except Exception:
                 rows = -1
             self.job = None
-            if live.service and live.service._routable() is owner:
+            if ai or (live.service and live.service._routable() is owner):
                 self.send(pipe, ticket, rows)

@@ -130,6 +130,7 @@ function keys(){
 }
 function accounts(){
   const list=box('Dispositivi',admin?'Gestisci accessi e uso della chiave di sistema.':'Dispositivi associati al tuo spazio.',true)
+  list.append(action('Associa TriviaPOD via USB',()=>$('usb').showModal()))
   for(const d of admin?.pods||me.pods){
     const opts=[]
     const manage=(action,value)=>update('manage',{action,value,mac:d.mac})

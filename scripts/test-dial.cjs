@@ -41,6 +41,8 @@ const assert=require('node:assert/strict')
     await page.waitForTimeout(500)
     await gesture(410,230,54)
     await waitFor('pod',1)
+    // Let the horizontal tile snap finish before the next drag on a busy host.
+    await page.waitForTimeout(800)
     await gesture(410,230,54)
     await waitFor(null)
     assert.deepEqual(errors,[])

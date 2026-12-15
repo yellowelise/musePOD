@@ -25,7 +25,7 @@ function render(){
     date=when
     const row=document.createElement('article')
     row.className=entry.role
-    row.append(node('strong',entry.role==='user'?'Tu':museName()))
+    row.append(node('strong',entry.role==='user'?'Tu':dialog.dataset.ai||museName()))
     if(entry.at){
       const time=node('time',clock.format(entry.at))
       time.dateTime=new Date(entry.at).toISOString()
@@ -50,7 +50,7 @@ async function load(previous=false){
   older.disabled=$('refreshHistory').disabled=true
   status.textContent='Caricamento messaggi…'
   try{
-    const result=await api('history',JSON.stringify({chat,before:previous?before:null}))
+    const result=dialog.dataset.ai?await api('cloud/history'):await api('history',JSON.stringify({chat,before:previous?before:null}))
     if(ticket!==request||!dialog.open)return
     if(!Array.isArray(result.messages))throw Error(result.error||'Cronologia non disponibile.')
     const anchor=scroll.scrollHeight-scroll.scrollTop
@@ -94,7 +94,11 @@ export function closeHistory(){
   if(dialog.open)dialog.close()
 }
 dialog.onclose=clear
-$('openHistory').onclick=()=>{dialog.showModal();select('pod')}
+$('openHistory').onclick=()=>{
+  $('podHistory').parentElement.hidden=!!dialog.dataset.ai
+  $('historyTitle').textContent=dialog.dataset.ai||'Cronologia'
+  dialog.showModal();select('pod')
+}
 $('closeHistory').onclick=closeHistory
 $('podHistory').onclick=()=>select('pod')
 $('mainHistory').onclick=()=>select('main')

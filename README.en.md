@@ -70,6 +70,18 @@ python -m venv .tools\ble
 
 In **Aspetto e animazioni**, choose a theme and adjust the avatar from 50% to 100%. The default is 70%. **Sincronizza** refreshes the name, color, portrait and available animations. Following activity from the phone is optional and starts off.
 
+## Multi-user console and OpenRouter
+
+**Muse is the default provider.** The [console](https://pod.pubblica.app/) manages devices and AI models. The simulator still runs locally. A MAC identifies a POD. Sign-in requires a password and a one-time code from the paired POD.
+
+1. Find the virtual MAC under **Il mio Muse**. On a board running the updated firmware, read the Wi-Fi MAC under **AI / 2FA** or on the [USB setup page](https://pod.pubblica.app/#usb).
+2. The superadmin registers the MAC under **Dispositivi** and gives the owner an initial password and a pairing code. Enter the code in the simulator or via USB within 15 minutes.
+3. Sign in with the MAC and password. Click **2FA sul POD** in the simulator or swipe right on the board and tap **AI / 2FA**. Enter the six digits within 90 seconds. Change the initial password under **Dispositivi**.
+4. Under **Chiavi**, add a private OpenRouter key if desired. The POD key takes priority, followed by the account key, then the system key if authorized by the superadmin. A rejected key does not trigger a retry with a different key.
+5. Select a model under **Il mio POD** or in the simulator. The superadmin manages the catalog under **Modelli AI**. Disabling a model returns affected PODs to Muse.
+
+OpenRouter supports **text** in the simulator and over USB with the updated firmware. The physical voice button and native history reader still use Muse. The virtual reader shows the last 10 exchanges for the selected model. The server keeps up to 50 encrypted exchanges per POD and model, using the last four as context. You can clear them in the console. Muse conversations stay separate. See the [backend deployment guide](cloud/README.md).
+
 <details>
 <summary>Android cannot find the PC</summary>
 
@@ -109,6 +121,6 @@ For the Node scripts, install Chrome and run `npm install --prefix .tools playwr
 
 ### Data and credits
 
-The simulator stores pairing credentials in `~/.local/state/musepod` inside Debian. Keep this directory, tokens, private conversations and personal logs out of issue reports. Live conversations go through Muse. The reader does not create a permanent local chat archive.
+The simulator stores pairing credentials in `~/.local/state/musepod` inside Debian. Keep this directory, tokens, private conversations and personal logs out of issue reports. The Muse reader does not create a permanent local chat archive. When using OpenRouter, messages and context pass through the backend, OpenRouter and the selected model provider.
 
 Independent project built on Meta’s [Muse Gadget SDK](https://github.com/facebookincubator/muse-gadget-sdk/tree/6a1630e38ee1444b648beea70b02a2ef10bc9ac1) ([Apache 2.0](https://github.com/facebookincubator/muse-gadget-sdk/blob/6a1630e38ee1444b648beea70b02a2ef10bc9ac1/LICENSE)). The enclosure and controls draw on AIgor. See the [simulator’s third-party notices](https://github.com/facebookincubator/muse-gadget-sdk/blob/6a1630e38ee1444b648beea70b02a2ef10bc9ac1/esp32/simulator/THIRD_PARTY.md) and the [Nunito license](web/OFL.txt).

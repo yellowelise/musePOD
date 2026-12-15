@@ -21,6 +21,7 @@
 <label>Codice monouso<input name="code" class="otp" placeholder="000000" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
 <button>Accedi</button><button type="button" class="ghost" id="back">Ricomincia</button></form>
 <div class="fine">Servono entrambi i fattori. Il codice resta valido per 90 secondi.</div>
+<button id="pairButton" type="button" class="ghost">Associa TriviaPOD via USB</button>
 </div></section>
 <section id="home" hidden>
 <div class="intro"><small id="identity"></small><h1 id="label"></h1></div>
@@ -29,6 +30,20 @@
 </section>
 </main>
 <div role="status" id="notice" hidden></div>
+<dialog id="usb">
+<h2>Associa il TriviaPOD fisico</h2>
+<p>Usa Chrome o Edge su PC. Collega un POD con firmware AI / 2FA e Wi-Fi attivo. Chiudi le altre connessioni USB alla scheda.</p>
+<button id="usbRead">Leggi MAC via USB</button>
+<p id="usbStatus" role="status"></p>
+<form id="usbForm" hidden>
+<strong id="usbMac"></strong>
+<span>Comunica il MAC al superadmin per ottenere il codice di abbinamento. Il codice è valido 15 minuti.</span>
+<label>Codice di abbinamento<input id="usbCode" type="password" maxlength="24" autocomplete="off" required></label>
+<button>Associa il POD</button>
+</form>
+<button id="usbClose" class="ghost" type="button">Chiudi</button>
+</dialog>
+<script type="module" src="/pair.js"></script>
 <dialog id="result"><h2>Associa il POD</h2><p id="instructions"></p><pre id="credentials"></pre><p>Salva questi dati ora e consegnali solo al proprietario. Il codice scade tra 15 minuti.</p><button id="done">Ho salvato i dati</button></dialog>
 <script type="module" src="/app.js"></script>
 </body></html>

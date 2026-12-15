@@ -1,0 +1,46 @@
+const {chromium}=require('../.tools/node_modules/playwright-core')
+const assert=require('node:assert/strict')
+;(async()=>{
+ const b=await chromium.launch({channel:'chrome'})
+ try{
+  const p=await b.newPage()
+  let model='muse',calls=0
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.name))
+  await p.route('**/frame',r=>r.fulfill({body:Buffer.alloc(466*466*4)}))
+  await p.route('**/muse/**',async r=>{
+    const action=r.request().url().split('/muse/')[1]
+    let json={}
+    if(action==='status')json={state:'offline',note:'offline'}
+    else if(action==='cloud/info')json={mac:'020000000009',models:[{name:'Mock',category:'Test',id:'example/mock'}],model,source:'system'}
+    else if(action==='cloud/choose'){model=r.request().postDataJSON().model;json={model}}
+    else if(action==='cloud/otp')json={otp:{code:'234567',seconds:50}}
+    else if(action==='cloud/chat'){
+      assert.equal(r.request().postDataJSON().model,'example/mock')
+      json={reply:'Risposta del modello'};calls++
+    }else if(action==='cloud/history')json={messages:[{role:'assistant',text:'Storico del modello',seq:1}]}
+    else errors.push(action)
+    await r.fulfill({json})
+  })
+  await p.goto('http://127.0.0.1:8765/#muse')
+  await p.waitForFunction(()=>document.querySelector('#provider').options.length===2)
+  assert.equal(await p.locator('#provider').inputValue(),'muse')
+  assert.equal(await p.isVisible('#podCode'),false)
+  await p.click('#showCode')
+  await p.getByText('234567').waitFor()
+  await p.click('#hideCode')
+  assert.equal(await p.locator('#digits').innerText(),'')
+  await p.selectOption('#provider','example/mock')
+  await p.fill('#message','Esempio')
+  await p.press('#message','Enter')
+  await p.getByText('Risposta del modello').waitFor()
+  assert.equal(calls,1)
+  await p.click('#openHistory')
+  await p.getByText('Storico del modello').waitFor()
+  await p.click('#closeHistory')
+  await p.selectOption('#provider','muse')
+  await p.locator('#setup').waitFor()
+  assert.deepEqual(errors,[])
+  console.log('2FA overlay, provider selection, history and chat OK')
+ }finally{await b.close()}
+})()

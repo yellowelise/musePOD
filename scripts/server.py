@@ -1,4 +1,5 @@
 from live import live
+import cloud_client
 import json, os, re, subprocess, threading, time
 from motion import Player, KINDS, fit_avatar
 from reader import Reader
@@ -110,7 +111,8 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path.startswith('/muse/'):
                 action=self.path[6:]
                 if not 0<=n<=(2000000 if action=='voice' else 6000): raise ValueError
-                result=live.request(action,self.rfile.read(n))
+                body=self.rfile.read(n)
+                result=cloud_client.handle(action[6:],body) if action.startswith('cloud/') else live.request(action,body)
                 if action=='status': result['bluez_supported']=True
                 data=json.dumps(result).encode()
                 self.send_response(200)

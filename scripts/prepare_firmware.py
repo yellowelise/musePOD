@@ -29,14 +29,36 @@ ui = ui.replace('CONFIG_MUSE_LATEST_REPLY', '1').replace('"latest_reply"', '"his
 write(root / 'pod_history_ui.c', ui)
 write(root / 'pod_history.c', (source / 'pod_history.c').read_text())
 write(root / 'pod_history_page.h', (source / 'pod_history_page.h').read_text())
+write(root / '../../main/pod_cloud.c', (source / 'pod_cloud.c').read_text())
+insert('../../main/CMakeLists.txt', '    list(APPEND GADGET_SRCS "muse_glue.c")', '''    list(APPEND GADGET_SRCS "muse_glue.c")
+    if(CONFIG_MUSE_BOARD_M5STACK_TRIVIAPOD AND CONFIG_HOMEHUB_DAEMON_REQUESTS AND CONFIG_MUSE_HATCH)
+        list(APPEND GADGET_SRCS "pod_cloud.c")
+    endif()''')
+insert('muse_input.c','        muse_hatch_text_turn(s_chat);   /* frees it */', '''#if CONFIG_MUSE_BOARD_M5STACK_TRIVIAPOD && CONFIG_HOMEHUB_DAEMON_REQUESTS && CONFIG_MUSE_HATCH
+        extern void pod_cloud_text(char *text);
+        pod_cloud_text(s_chat);
+#else
+        muse_hatch_text_turn(s_chat);   /* frees it */
+#endif''')
+insert('muse_input.c','            if (line && whole && muse_local_press_console(line)) {', '''#if CONFIG_MUSE_BOARD_M5STACK_TRIVIAPOD && CONFIG_HOMEHUB_DAEMON_REQUESTS && CONFIG_MUSE_HATCH
+            extern bool pod_cloud_wired(const char *line);
+            if (line && whole && pod_cloud_wired(line)) {
+                /* The physical USB connection is the only provisioning path. */
+            } else
+#endif
+            if (line && whole && muse_local_press_console(line)) {''')
 insert('CMakeLists.txt', '        list(APPEND srcs "muse_ui.c")', '''        if(CONFIG_MUSE_BOARD_M5STACK_TRIVIAPOD AND CONFIG_HOMEHUB_DAEMON_REQUESTS AND CONFIG_MUSE_HATCH)
             list(APPEND srcs "pod_history_ui.c" "pod_history.c")
         else()
             list(APPEND srcs "muse_ui.c")
         endif()''')
-insert('muse_app.c', 'void muse_account_forget(void)\n{', '''void muse_account_forget(void)
+if 'pod_history_forget();' not in (root / 'muse_app.c').read_text():
+    insert('muse_app.c', 'void muse_account_forget(void)\n{', '''void muse_account_forget(void)
 {
 #if CONFIG_MUSE_BOARD_M5STACK_TRIVIAPOD && CONFIG_HOMEHUB_DAEMON_REQUESTS && CONFIG_MUSE_HATCH
     extern void pod_history_forget(void);
     pod_history_forget();
 #endif''')
+insert('muse_app.c','    pod_history_forget();','''    pod_history_forget();
+    extern void pod_cloud_forget(void);
+    pod_cloud_forget();''')

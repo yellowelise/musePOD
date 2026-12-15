@@ -16,6 +16,10 @@
 *.mp4
 *.pem
 *.key
+*.secret
+accesso.txt
+cloud.json
+*.sqlite*
 .env
 .env.*
 *.local

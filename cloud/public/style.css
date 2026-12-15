@@ -1,4 +1,8 @@
 *{box-sizing:border-box}
+#usb{max-width:min(94vw,480px)}
+#usbClose,#pairButton,#usbStatus{margin-top:16px}
+#usbMac{letter-spacing:.06em;color:var(--mint)}
+#pairButton{width:100%}
 :root{color-scheme:dark;--base:#0a101b;--panel:#111b2b;--line:#263449;--muted:#a5b4ca;--mint:#69ebc9;--white:#f5f8ff;background:var(--base);color:var(--white);font:16px/1.5 system-ui,sans-serif}
 body{margin:auto;min-height:100vh;background:radial-gradient(ellipse at 12% 25%,#15264070,transparent 58%)}
 header,main{max-width:1180px;margin:auto;padding:0 36px}

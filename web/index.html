@@ -8,12 +8,23 @@
 <button id="btnA" aria-label="Altoparlante" title="Altoparlante (A)"></button>
 <button id="btnB" aria-label="Parla" title="Tieni premuto per parlare (Spazio)"></button>
 <button id="pwr" aria-label="Standby" title="Standby (P)"></button>
-<div class="shell"><div class="glass"><canvas width="466" height="466" id="screen" aria-label="Display touch del TriviaPOD"></canvas></div></div></div></div>
+<div class="shell"><div class="glass"><canvas width="466" height="466" id="screen" aria-label="Display touch del TriviaPOD"></canvas>
+<div id="podCode" hidden><span>ACCESSO CONSOLE</span><strong id="digits"></strong><small id="expiry"></small><button id="hideCode">Chiudi</button></div>
+</div></div></div></div>
 <div class="lower"><span class="mono">466 × 466 PX</span><div class="zoom"><button id="minus">−</button><span id="size">100%</span><button id="plus">+</button></div><button id="full">⛶</button></div>
 </section>
 <aside><div class="tabs"><button id="demo" aria-pressed="true">Simulazione</button><button id="real" aria-pressed="false">Il mio Muse</button></div>
 <section id="live" hidden>
 <h2 id="museName">Il mio Muse</h2><p id="connection" role="status">Verifica connessione…</p>
+<div id="podProvider">
+<div class="providerTop"><a href="https://pod.pubblica.app/" target="_blank" rel="noopener noreferrer">Console POD ↗</a><button type="button" id="showCode">2FA sul POD</button></div>
+<div id="cloudMac"></div>
+<label for="provider">Provider e modello</label>
+<select id="provider"><option value="muse">Muse · predefinito</option></select>
+<small id="cloudNote" role="status"></small>
+<a href="https://pod.pubblica.app/#usb" target="_blank" rel="noopener noreferrer">Associa un POD fisico via USB ↗</a>
+<form id="claimPod" hidden><input type="password" maxlength="64" required placeholder="Codice di abbinamento POD" autocomplete="off" aria-label="Codice di abbinamento POD"><button>Associa</button></form>
+</div>
 <div id="usbPanel" hidden><button id="plug">Usa TriviaPOD via USB</button>
 <p id="usbHint">Chat di testo con un TriviaPOD già abbinato a Muse e collegato al Wi-Fi.</p></div>
 <div id="setup" hidden>

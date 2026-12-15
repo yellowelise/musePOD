@@ -28,6 +28,14 @@ static int count, index_now, skipped;
 static bool visible, more, showing_notice;
 static int64_t cursor, request;
 static atomic_bool forgotten;
+#ifdef ESP_PLATFORM
+extern bool pod_cloud_check(void);
+extern unsigned pod_cloud_screen(char *out, size_t cap);
+static bool checking;
+static unsigned previous_screen;
+static char screen_info[140];
+static uint32_t opened;
+#endif
 
 #ifndef POD_SIMULATOR
 static uint32_t started;
@@ -80,6 +88,10 @@ static void stop_request(void)
 
 static void clear_history(void)
 {
+#ifdef ESP_PLATFORM
+    checking = false;
+    memset(screen_info, 0, sizeof(screen_info));
+#endif
     stop_request();
     lv_label_set_text_static(body, "");
     lv_label_set_text(heading, "");
@@ -171,6 +183,20 @@ static lv_obj_t *control(int x, const char *label)
     return button;
 }
 
+#ifdef ESP_PLATFORM
+static void check_code(lv_event_t *event)
+{
+    (void)event;
+    if (!visible) return;
+    clear_history();
+    opened = lv_tick_get();
+    previous_screen = pod_cloud_screen(screen_info, sizeof(screen_info));
+    checking = pod_cloud_check();
+    show(checking ? "Connessione..." : "POD occupato. Riprova.");
+    lv_label_set_text(heading, "Verifica dispositivo");
+}
+#endif
+
 void muse_latest_reply_build(lv_obj_t *tv, muse_latest_reply_font_t font)
 {
     font_for = font;
@@ -184,6 +210,18 @@ void muse_latest_reply_build(lv_obj_t *tv, muse_latest_reply_font_t font)
     lv_obj_set_scrollbar_mode(tile, LV_SCROLLBAR_MODE_OFF);
 #ifdef POD_SIMULATOR
     build_chat_tabs();
+#elif defined(ESP_PLATFORM)
+    lv_obj_t *check = lv_button_create(tile);
+    lv_obj_set_size(check, 132, 38);
+    lv_obj_align(check, LV_ALIGN_TOP_MID, 0, 20);
+    lv_obj_set_style_bg_color(check, lv_color_hex(0x40335e), 0);
+    lv_obj_set_style_radius(check, 19, 0);
+    lv_obj_set_style_shadow_width(check, 0, 0);
+    lv_obj_t *title = lv_label_create(check);
+    lv_label_set_text_static(title, "AI  /  2FA");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+    lv_obj_center(title);
+    lv_obj_add_event_cb(check, check_code, LV_EVENT_SHORT_CLICKED, NULL);
 #else
     lv_obj_t *title = lv_label_create(tile);
     lv_label_set_text_static(title, "CHAT");
@@ -195,7 +233,7 @@ void muse_latest_reply_build(lv_obj_t *tv, muse_latest_reply_font_t font)
     lv_label_set_text(heading, "");
     lv_obj_set_style_text_font(heading, &lv_font_montserrat_20, 0);
     lv_obj_set_style_text_color(heading, lv_color_white(), 0);
-#ifdef POD_SIMULATOR
+#if defined(POD_SIMULATOR) || defined(ESP_PLATFORM)
     lv_obj_align(heading, LV_ALIGN_TOP_MID, 0, 70);
 #else
     lv_obj_align(heading, LV_ALIGN_TOP_MID, 0, 60);
@@ -244,6 +282,25 @@ void muse_latest_reply_tick(void)
         if (visible) show("Account cambiato. Riapri la cronologia.");
         return;
     }
+#ifdef ESP_PLATFORM
+    if (checking && visible) {
+        if (lv_tick_elaps(opened) > 25000) {
+            clear_history();
+            show("Tocca AI / 2FA per aggiornare o la freccia per la chat.");
+        } else {
+            char current[sizeof(screen_info)];
+            unsigned revision = pod_cloud_screen(current, sizeof(current));
+            if (revision != previous_screen && (strcmp(current, screen_info) || showing_notice)) {
+                if (strcmp(current, screen_info) || lv_label_get_text(body) != screen_info) {
+                    strcpy(screen_info, current);
+                    show(screen_info);
+                    lv_label_set_text(heading, "Verifica dispositivo");
+                }
+            }
+        }
+        return;
+    }
+#endif
     if (!visible || !request) return;
     if (!atomic_load(&complete)) {
         if (lv_tick_elaps(started) < TIMEOUT_MS) return;

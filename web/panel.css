@@ -1,4 +1,15 @@
-[hidden]{display:none}
+[hidden]{display:none!important}
+#podProvider>a{font-size:13px;font-weight:700;color:#3354b3}
+#podProvider{margin:12px 0;padding:14px;background:#f3f6fc;border:1px solid #dfe7f2;border-radius:16px;display:grid;gap:7px}
+.providerTop,#claimPod{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.providerTop a{color:#264cba;font-weight:800}
+#cloudMac,#cloudNote{font-size:13px;color:#516381;overflow-wrap:anywhere}
+#provider{min-width:0;width:100%;padding:9px;border-radius:10px;border:1px solid #c9d6ec;background:white;color:#1c2943}
+#claimPod input{width:0;flex:1}
+#podCode{position:absolute;inset:4%;border-radius:50%;pointer-events:auto;background:#080e19;color:#70ebca;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5%;font-weight:800;font-size:clamp(11px,3cqw,18px)}
+#podCode strong{font:700 clamp(28px,9cqw,60px) monospace;letter-spacing:.08em;color:white}
+#podCode small{font-size:.9em;color:#d9e7fa;max-width:72%;text-align:center}
+#podCode button{position:static;width:auto;height:auto;transform:none;padding:8px 18px;border-radius:24px;background:#8056c7;color:white;box-shadow:none}
 .brand{gap:0}.brand span{color:var(--accent)}
 a{text-decoration:none}
 aside{background:white;padding:22px;overflow:auto}
