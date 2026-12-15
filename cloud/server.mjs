@@ -25,7 +25,9 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
   const key=Buffer.from(cfg.master,'base64url')
   if(key.length!==32||!validMac(cfg.mac)||!cfg.password||!cfg.tokenHash)throw Error('Configurazione mancante')
   const origin=new URL(cfg.origin).origin
-  const files=new Map([['/','index.html'],['/style.css','style.css'],['/app.js','app.js'],['/pair.js','pair.js']].map(([path,name])=>[path,readFileSync(new URL('./public/'+name,import.meta.url))]))
+  const files=new Map(['index.html','style.css','app.js','pair.js','search/jquery.slim.min.js','search/select2.min.js',
+    'search/select2.min.css','search/picker.js','search/picker.css'].map(name=>
+    [name==='index.html'?'/':'/'+name,readFileSync(new URL('./public/'+name,import.meta.url))]))
   const db=new DatabaseSync(dbfile)
   db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;')
   db.exec('CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, pass TEXT NOT NULL, admin INTEGER DEFAULT 0, private TEXT);'+

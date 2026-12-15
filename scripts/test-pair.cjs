@@ -10,7 +10,7 @@ const path=require('node:path')
   await p.route('https://test.invalid/**',r=>{
     const f=new URL(r.request().url()).pathname
     if(f==='/api/me')return r.fulfill({status:401,json:{error:'Accesso richiesto.'}})
-    if(!['/','/pair.js','/app.js','/style.css'].includes(f))return r.abort()
+    if(!f.startsWith('/search/')&&!['/','/pair.js','/app.js','/style.css'].includes(f))return r.abort()
     return r.fulfill({path:path.join('cloud/public',f==='/'?'index.html':f.slice(1))})
   })
   await p.addInitScript(()=>{

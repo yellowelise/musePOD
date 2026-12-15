@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>musePOD · Console</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/search/select2.min.css"><link rel="stylesheet" href="/search/picker.css">
 </head>
 <body>
 <header><div class="brand"><i></i>muse<b>POD</b></div><div class="tag">CONSOLE</div><div id="account" hidden><span id="role"></span><button id="logout" class="ghost">Esci</button></div></header>
@@ -45,5 +46,6 @@
 </dialog>
 <script type="module" src="/pair.js"></script>
 <dialog id="result"><h2>Associa il POD</h2><p id="instructions"></p><pre id="credentials"></pre><p>Salva questi dati ora e consegnali solo al proprietario. Il codice scade tra 15 minuti.</p><button id="done">Ho salvato i dati</button></dialog>
+<script src="/search/jquery.slim.min.js"></script><script src="/search/select2.min.js"></script>
 <script type="module" src="/app.js"></script>
 </body></html>

@@ -1,3 +1,4 @@
+import {searchSelect,clearPickers,setSelection,onSelection} from './search/picker.js'
 const $=id=>document.getElementById(id)
 let me,admin,tab='Il mio POD',ticket,noticeTimer
 function notify(message){
@@ -96,6 +97,7 @@ function personal(){
   const source={user:'Personale',pod:'Privata del POD',system:'Di sistema',none:'Da impostare'}
   const a=box('Provider AI','Muse è il provider iniziale. Il cambio vale per questo dispositivo.')
   a.append(formFor('Salva preferenza',[select('model','Modello', [['muse','Muse · predefinito'],...me.models.map(m=>[m.id,m.category+' · '+m.name])],me.model)],b=>update('choose',b)))
+  searchSelect(a.querySelector('select'))
   const b=box('Connessione',me.kind==='physical'?'TriviaPOD fisico':'POD virtuale')
   row(b,'MAC',mac(me.mac))
   row(b,'Chiave OpenRouter',source[me.source],action('Gestisci',()=>switchTab('Chiavi')))
@@ -211,9 +213,11 @@ async function editModel(editor,kind,old){
   const image=kind==='image'
   const c=node('article',null,'box')
   c.append(node('h2',old?'Modifica · '+old.category:'Nuova categoria'),node('p',image?'Modelli per la generazione di immagini. Controlla il prezzo per immagine su OpenRouter.':'Prezzi indicativi in USD per milione di token in ingresso e in uscita.'))
+  clearPickers(editor)
   editor.replaceChildren(c)
   editor.scrollIntoView({block:'start'})
   const {models}=await api('catalog',{kind})
+  if(!c.isConnected)return
   const options=models.sort((a,b)=>a.name.localeCompare(b.name)).map(m=>[m.id,m.name+(image?'':' · $'+Number(m.input.toFixed(4))+' / $'+Number(m.output.toFixed(4)))])
   const selected=old&&models.find(m=>m.id===old.router)
   if(!selected)options.unshift(['',old?'Modello non disponibile. Scegline un altro':'Scegli un modello'])
@@ -234,11 +238,11 @@ async function editModel(editor,kind,old){
     const values=m?.efforts||[]
     const input=effort.firstElementChild
     input.replaceChildren(new Option('Automatico'+(m?.defaultEffort?' · '+m.defaultEffort:''),'auto'),...values.map(v=>new Option(v==='none'?'Disattivato':v,v)))
-    input.value=old?.router===m?.id&&values.includes(old?.effort)?old.effort:'auto'
+    setSelection(input,old?.router===m?.id&&values.includes(old?.effort)?old.effort:'auto')
     effort.hidden=!values.length
     status.textContent=m?[m.id,image?'Immagine':!values.length?'Effort non configurabile':'Effort configurabile',m.format?'JSON · '+m.format:''].filter(Boolean).join(' · '):''
   }
-  choice.firstElementChild.onchange=settings
+  onSelection(choice.firstElementChild,settings)
   settings()
   let version=0
   form.oninput=()=>{version++;output.replaceChildren()}
@@ -260,8 +264,10 @@ async function editModel(editor,kind,old){
   const warning=me.source==='none'?'Configura una chiave per eseguire le prove.':
     'Prova a pagamento con la chiave '+({system:'di sistema',user:'utente',pod:'del POD'}[me.source])+'. '+(image?'Genera e scarta una sola immagine.':'Due richieste di esempio verificano testo e JSON.')+' La prova non cambia la configurazione.'
   form.lastChild.before(node('p',warning),test,output)
-  form.append(action('Annulla',()=>editor.replaceChildren()))
+  form.append(action('Annulla',()=>{clearPickers(editor);editor.replaceChildren()}))
   c.append(form)
+  searchSelect(choice.firstElementChild,'Cerca per nome, provider o ID')
+  searchSelect(effort.firstElementChild,'Cerca livello di ragionamento')
   editor.scrollIntoView({block:'start'})
 }
 function switchTab(name){
@@ -269,6 +275,7 @@ function switchTab(name){
   const views={'Il mio POD':personal,'Galleria':gallery,'Chiavi':keys,'Dispositivi':accounts}
   if(admin)views['Modelli AI']=models
   $('tabs').replaceChildren(...Object.keys(views).map(n=>action(n,()=>switchTab(n),n===tab?'active':'ghost')))
+  clearPickers($('view'))
   $('view').replaceChildren()
   run(null,views[tab])
 }

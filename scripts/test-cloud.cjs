@@ -4,9 +4,17 @@ const assert=require('node:assert/strict')
  const b=await chromium.launch({channel:'chrome'})
  try{
   const p=await b.newPage()
+  p.setDefaultTimeout(7500)
   let model='muse',calls=0
   const errors=[]
-  p.on('pageerror',e=>errors.push(e.name))
+  p.on('pageerror',e=>{errors.push(e.name);console.error(e.message)})
+  await p.addInitScript(()=>{
+    const interval=window.setInterval
+    window.setInterval=(fn,ms,...args)=>{
+      if(ms===20000&&fn.name==='loadCloud')window.refreshModels=fn
+      return interval(fn,ms,...args)
+    }
+  })
   await p.route('**/frame',r=>r.fulfill({body:Buffer.alloc(466*466*4)}))
   await p.route('**/muse/**',async r=>{
     const action=r.request().url().split('/muse/')[1]
@@ -33,7 +41,12 @@ const assert=require('node:assert/strict')
   await p.getByText('234567').waitFor()
   await p.click('#hideCode')
   assert.equal(await p.locator('#digits').innerText(),'')
-  await p.selectOption('#provider','example/mock')
+  await p.click('#provider + .select2 .select2-selection')
+  await p.keyboard.type('example/mock')
+  await p.evaluate(()=>window.refreshModels())
+  assert.equal(await p.inputValue('.select2-search__field'),'example/mock')
+  await p.keyboard.press('Enter')
+  await p.waitForFunction(()=>document.querySelector('#provider').value==='example/mock'&&!document.querySelector('#provider').disabled)
   await p.fill('#message','Esempio')
   await p.press('#message','Enter')
   await p.getByText('Risposta del modello').waitFor()
@@ -51,6 +64,7 @@ const assert=require('node:assert/strict')
   assert(await p.isVisible('#podImage'))
   await p.selectOption('#provider','muse')
   await p.locator('#setup').waitFor()
+  await p.waitForFunction(()=>document.querySelector('#provider + .select2').textContent.includes('Muse'))
   assert(!await p.isVisible('#podImage'))
   assert.deepEqual(errors,[])
   console.log('2FA overlay, provider selection, history and chat OK')

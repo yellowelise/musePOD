@@ -101,6 +101,13 @@ def frame(commands, headers):
         return view.render(commands,headers)
 
 class Handler(SimpleHTTPRequestHandler):
+    def translate_path(self,path):
+        # Share the console's local Select2 assets without exposing the backend.
+        if path in ('/search/jquery.slim.min.js','/search/select2.min.js','/search/select2.min.css',
+                    '/search/picker.js','/search/picker.css'):
+            return str(binary.parents[1]/'cloud'/'public'/path[1:])
+        return super().translate_path(path)
+
     def log_request(self,code='-',size='-'):
         if code != 200: super().log_request(code,size)
     def end_headers(self):

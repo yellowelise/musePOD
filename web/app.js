@@ -1,5 +1,6 @@
 import {updateProfile,frameHeaders,rendered,previewMotion,museName} from './avatar.js'
 import {closeHistory} from './history.js'
+import {searchSelect,setSelection,onSelection} from './search/picker.js'
 const $=id=>document.getElementById(id)
 const canvas=$('screen'), ctx=canvas.getContext('2d',{alpha:false})
 let queue=[], held=false, asleep=false, sound=true, zoom=100, timer, mode='idle'
@@ -59,12 +60,12 @@ $('pwr').onclick=$('sleep').onclick=()=>{
   state(asleep?'STANDBY':'ATTIVO','face=idle','asleep='+Number(asleep))
 }
 onkeydown=e=>{
-  if($('historyDialog').open||e.target.tagName==='INPUT'||e.repeat)return
+  if($('historyDialog').open||e.target.closest('input,select,.select2-container')||e.repeat)return
   if(e.code==='Space'){e.preventDefault();down()}
   if(e.code==='KeyA')$('sound').click()
   if(e.code==='KeyP')$('sleep').click()
 }
-onkeyup=e=>{if(!$('historyDialog').open&&e.code==='Space')up()}
+onkeyup=e=>{if(!$('historyDialog').open&&!e.target.closest('input,select,.select2-container')&&e.code==='Space')up()}
 onblur=()=>real?micUp(false):up()
 $('battery').oninput=e=>{$('pct').value=e.target.value+'%';send('battery='+e.target.value)}
 $('usb').onchange=e=>send('usb='+Number(e.target.checked),'charging='+Number(e.target.checked))
@@ -179,9 +180,9 @@ async function loadCloud(){
     if(info.error){$('cloudNote').textContent=info.error;return}
     const models=info.models||[]
     const options=[new Option('Muse · predefinito','muse'),...models.map(m=>new Option(m.category+' · '+m.name,m.id))]
-    if(document.activeElement!==$('provider')||cloudModel!==info.model){
+    if((document.activeElement!==$('provider')&&!$('podProvider').querySelector('.select2-container--open'))||cloudModel!==info.model){
       $('provider').replaceChildren(...options)
-      $('provider').value=info.model
+      setSelection($('provider'),info.model)
     }
     if(cloudModel!==info.model){
       closeImage()
@@ -203,8 +204,9 @@ async function loadCloud(){
   }catch{$('cloudNote').textContent='Console non raggiungibile.'}
   finally{cloudBusy=false;controls()}
 }
-$('provider').onchange=async e=>{
-  if(held||busy||pod||cloudBusy){e.target.value=cloudModel;return}
+searchSelect($('provider'))
+onSelection($('provider'),async e=>{
+  if(held||busy||pod||cloudBusy){setSelection(e.target,cloudModel);return}
   cloudBusy=true
   e.target.disabled=true
   try{
@@ -214,8 +216,8 @@ $('provider').onchange=async e=>{
     cloudBusy=false
     await loadCloud()
   }catch(err){$('cloudNote').textContent=err.message}
-  finally{cloudBusy=false;e.target.value=cloudModel;controls()}
-}
+  finally{cloudBusy=false;setSelection(e.target,cloudModel);controls()}
+})
 $('claimPod').onsubmit=async e=>{
   e.preventDefault()
   const input=e.target.querySelector('input'),code=input.value.trim()
