@@ -192,7 +192,8 @@ static lv_obj_t *dial_arc(int width, uint32_t color, lv_opa_t opacity)
 {
     lv_obj_t *arc = lv_arc_create(lv_layer_top());
     lv_obj_remove_style_all(arc);
-    lv_obj_set_size(arc, s_w - 18, s_h - 18);
+    /* Leave the rim icons and the active provider visible during a turn. */
+    lv_obj_set_size(arc, s_w - 4, s_h - 4);
     lv_obj_center(arc);
     lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(arc, LV_OBJ_FLAG_HIDDEN);
@@ -212,7 +213,7 @@ static void dial_init(void)
     lv_style_set_border_width(&dial_focus, 3);
     lv_style_set_border_color(&dial_focus, lv_color_hex(0x66f5da));
     lv_style_set_border_opa(&dial_focus, LV_OPA_COVER);
-    dial_glow = dial_arc(13, 0x28ddcf, LV_OPA_40);
-    dial_light = dial_arc(6, 0x93fff1, LV_OPA_COVER);
+    dial_glow = dial_arc(9, 0x28ddcf, LV_OPA_40);
+    dial_light = dial_arc(5, 0x93fff1, LV_OPA_COVER);
     lv_indev_set_read_cb(s_indev, dial_read);
 }

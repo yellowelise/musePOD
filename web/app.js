@@ -393,7 +393,8 @@ async function ask(body){
     if(!result.reply)throw Error(result.error||'Nessuna risposta')
     line('Muse',result.reply)
     if(result.imageId)await showImage(result.imageId).catch(()=>line('Sistema','Anteprima non disponibile. Apri Galleria nella console.'))
-    const caption=result.reply.replace(/[\x00-\x1f]/g,' ').slice(0,100)
+    const text=Array.from(result.reply.replace(/[\x00-\x1f]/g,' '))
+    const caption=text.length>160?text.slice(0,159).join('')+'…':text.join('')
     state('RISPOSTA','face=speaking','caption='+caption)
     const local=window.speechSynthesis?.getVoices().find(v=>v.localService&&v.lang.startsWith('it'))
     if(sound&&local){

@@ -66,6 +66,20 @@ int main(int argc, char **argv)
     dial_read_panel = read_pointer;
     advance_reply(200);
     assert(lv_tileview_get_tile_active(s_tv) == s_face && !token);
+    assert(!s_speaker);
+    const answer_layout_t *voice = &s_answers[ANSWER_HEARD];
+    assert(voice->lines == 6 && voice->w >= 270);
+    assert(voice->y + voice->px / 2 + 8 <= voice->top);
+    assert(fits_across(voice->w, voice->top + voice->h, s_ring_in));
+    lv_obj_t *hints[] = {s_ptt_hint, s_spk_hint, s_pwr_hint};
+    for (size_t i = 0; i < 3; i++) {
+        lv_area_t box;
+        lv_obj_get_coords(hints[i], &box);
+        assert(lv_area_get_width(&box) == 24 && lv_area_get_height(&box) == 24);
+        int dx = abs(box.x1 + 12 - s_w / 2), dy = abs(box.y1 + 12 - s_h / 2);
+        assert(dx - 12 > voice->w / 2 && dx * dx + dy * dy >= 210 * 210);
+        assert((dx + 12) * (dx + 12) + (dy + 12) * (dy + 12) < s_w * s_w / 4);
+    }
     int volume = muse_settings_volume();
     turn(-45, 90);
     assert(muse_settings_volume() == volume + 25);

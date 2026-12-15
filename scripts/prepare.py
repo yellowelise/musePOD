@@ -1,6 +1,7 @@
 from pathlib import Path
 from brands import with_brands
 from dial import with_dial
+from face import compact_home, face_layout
 src = Path.home() / 'musepod/sdk/esp32/simulator/src'
 main = src/'main.c'
 data = main.read_text()
@@ -19,11 +20,13 @@ config = src.parent/'compat/sdkconfig.h'
 config.write_text(config.read_text().replace('MUSE_GADGET_BLE_LIVE_CALL 1','MUSE_GADGET_BLE_LIVE_CALL 0'))
 if 'talk_button = "yellow top-left"' in data:
     data = data.replace('talk_button = "yellow top-left"', 'talk_button = "blue top-right"').replace('speaker_button = "blue top-right"', 'speaker_button = "yellow top-left"')
-# Keep the three hints just inside the ring on the 466 px TriviaPOD.
+# Keep the physical button mapping in sync with the shell.
 start = data.index('if (which && !strcmp(which, "stopwatch"))')
 end = data.index('} else if', start)
 profile = data[start:end]
-for key, x, y in (('talk', 158, -130), ('speaker', -158, -130), ('power', -157, 131)):
+if 's_board.rim_talk_blue' not in profile:
+    profile = profile.replace('s_board.rim_controls = true;', 's_board.rim_controls = true;\n        s_board.rim_talk_blue = true;')
+for key, x, y in (('talk', 172, -128), ('speaker', -172, -128), ('power', -172, 128)):
     line = next(row for row in profile.splitlines() if f's_board.{key}_hint =' in row)
     profile = profile.replace(line, f'        s_board.{key}_hint = (muse_button_hint_t){{ LV_ALIGN_CENTER, {x}, {y} }};')
 data = data[:start] + profile + data[end:]
@@ -31,7 +34,9 @@ board.write_text(data)
 
 # Only the desktop target uses the personal portrait above reply text.
 # Keep the production ESP32 UI source untouched.
-ui = (src.parents[1]/'components/muse/muse_ui.c').read_text()
+component = src.parents[1]/'components/muse'
+(src/'pod_home.c').write_text(compact_home((component/'muse_home.c').read_text()))
+ui = face_layout((component/'muse_ui.c').read_text())
 # Status, history, face and settings. Only the desktop profile has Status.
 ui = ui.replace('CONFIG_MUSE_LATEST_REPLY', '1').replace('"latest_reply"', '"history"')
 ui = ui.replace('s_status = lv_tileview_add_tile(s_tv, 1, 0, LV_DIR_HOR);',
@@ -39,15 +44,6 @@ ui = ui.replace('s_status = lv_tileview_add_tile(s_tv, 1, 0, LV_DIR_HOR);',
 ui = ui.replace('active == s_status ? s_ndots - 3 : 0', 'active == s_status ? 0 : 1')
 ui = ui.replace('scroll_x < face_x && scroll_x > lv_obj_get_x(s_status) - s_w',
                 'scroll_x < lv_obj_get_x(s_status) + s_w')
-ui = ui.replace('#define RIM_ICON_PX 32', '#define RIM_ICON_PX 28')
-ui = ui.replace('#define RIM_ICON_BOX 36', '#define RIM_ICON_BOX 30')
-# Mute has no native 28 px mask, so shrink its 32 px source to match volume-on.
-ui = ui.replace('    muse_icon_set(lv_obj_get_child(box, 0), glyph, RIM_ICON_PX, color);',
-                '''    lv_obj_t *img = lv_obj_get_child(box, 0);
-    muse_icon_set(img, glyph, RIM_ICON_PX, color);
-    lv_image_set_scale(img, glyph == MUSE_ICON_VOLUME_OFF ? 224 : 256);''')
-# Keep at least 12 px between the reading column and the nearest hint.
-ui = ui.replace('muse_board->rim_controls ? 13 * 16 / cw', 'muse_board->rim_controls ? 16 * 16 / cw')
 ui = ui.replace('return s_face_bg_buf && !s_face_bg_reply;', 'return s_face_bg_buf != NULL;')
 ui = '\n'.join(line for line in ui.split('\n') if not line.startswith('static bool s_face_bg_reply;'))
 anchor = next((line for line in ui.splitlines() if 's_face_bg_reply = l != NULL;' in line), None)
@@ -67,6 +63,8 @@ ui += '\n' + Path('scripts/sim_dial.h').read_text()
 (src/'pod_ui.c').write_text(ui)
 cmake = src.parent/'CMakeLists.txt'
 data = cmake.read_text()
+if '"src/pod_home.c"' not in data:
+    data = data.replace('"${MUSE_COMPONENT_DIR}/muse_home.c"', '"src/pod_home.c"', 1)
 if '"src/pod_ui.c"' not in data:
     data = data.replace('"${MUSE_COMPONENT_DIR}/muse_ui.c"', '"src/pod_ui.c"', 1)
 if '"src/pod_history.c"' not in data:

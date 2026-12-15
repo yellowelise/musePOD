@@ -60,7 +60,8 @@ static void brand_update(void) {
     ui = ui.replace(anchor, anchor + '''
     brand_view = lv_image_create(face);
     lv_obj_remove_flag(brand_view, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_align(brand_view, LV_ALIGN_CENTER, 155, 132);
+    lv_image_set_scale(brand_view, 196);
+    lv_obj_align(brand_view, LV_ALIGN_CENTER, 169, 128);
     brand_current = NULL;
     brand_update();''')
     return ui.replace('    muse_latest_reply_tick();', '    muse_latest_reply_tick();\n    brand_update();')

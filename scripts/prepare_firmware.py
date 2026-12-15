@@ -2,6 +2,7 @@
 from pathlib import Path
 from brands import with_brands
 from dial import with_dial
+from face import compact_home, face_layout
 
 root = Path.home() / 'musepod/sdk/esp32/components/muse'
 source = Path(__file__).parent
@@ -24,11 +25,19 @@ def insert(file, original, replacement):
 
 # Reuse the optional leftmost reading tile, including the SDK's sleep, page
 # dots and swipe handling. Do not enable the single-reply storage backend.
-ui = (root / 'muse_ui.c').read_text()
+ui = face_layout((root / 'muse_ui.c').read_text())
 if ui.count('muse_latest_reply_build(') != 1 or 'muse_latest_reply_tick();' not in ui:
     raise RuntimeError('Unexpected SDK reading tile')
 ui = ui.replace('CONFIG_MUSE_LATEST_REPLY', '1').replace('"latest_reply"', '"history"')
 write(root / 'pod_history_ui.c', with_dial(with_brands(ui, root), root))
+write(root / 'pod_home.c', compact_home((root / 'muse_home.c').read_text()))
+insert('CMakeLists.txt', '        list(APPEND srcs "muse_home.c" "muse_type.c" "muse_touch.c"',
+       '''        if(CONFIG_MUSE_BOARD_M5STACK_TRIVIAPOD AND CONFIG_HOMEHUB_DAEMON_REQUESTS AND CONFIG_MUSE_HATCH)
+            list(APPEND srcs "pod_home.c")
+        else()
+            list(APPEND srcs "muse_home.c")
+        endif()
+        list(APPEND srcs "muse_type.c" "muse_touch.c"''')
 write(root / 'pod_history.c', (source / 'pod_history.c').read_text())
 write(root / 'pod_history_page.h', (source / 'pod_history_page.h').read_text())
 write(root / '../../main/pod_cloud.c', (source / 'pod_cloud.c').read_text())

@@ -33,6 +33,8 @@ const assert=require('node:assert/strict')
     }
     await page.screenshot({path:'docs/images/overview.png'})
     await shot('home')
+    await page.fill('#reply','Dal lago segui il sentiero a destra, poi attraversa il ponte e prosegui nel bosco. Dopo circa venti minuti trovi il rifugio e una fontana di acqua fresca.')
+    await page.keyboard.press('Tab')
     await page.keyboard.down('Space')
     await page.waitForTimeout(580)
     await shot('listen')

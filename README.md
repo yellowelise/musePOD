@@ -16,6 +16,8 @@ Prova il **M5Stack TriviaPOD** nel browser, parla con Muse e rileggi gli ultimi 
 
 In **Simulazione**, tieni premuto il pulsante blu o la barra spaziatrice. Rilascia per vedere la risposta di esempio. Puoi modificare la frase, cambiare la batteria simulata e provare cosa succede senza rete. Premi **A** per l’audio e **P** per lo standby.
 
+Le piccole icone sul bordo indicano i tasti fisici. Il tasto giallo attiva o disattiva l’audio. Con l’audio attivo, sotto l’avatar c’è spazio per sei righe di testo.
+
 ## Ghiera touch
 
 Appoggia il dito vicino al bordo del display e segui la circonferenza. Nel simulatore tieni premuto il tasto sinistro del mouse durante il movimento. L’arco turchese segue il gesto. Per cambiare schermata, scorri in orizzontale passando dal centro.
@@ -79,7 +81,7 @@ python -m venv .tools\ble
 3. Quando compare **BLE WINDOWS**, apri **Devices → Add Device** nell’app entro tre minuti. Windows può mostrare il nome del PC al posto di MuseGadget.
 4. Attendi **Muse connesso**. Scrivi un messaggio oppure tieni premuto il tasto blu per registrare una nota vocale. Al rilascio, o dopo 30 secondi, l’audio viene inviato a Muse.
 
-In **Aspetto e animazioni** scegli il tema e regola l’avatar dal 50% al 100%. Il valore iniziale è 70%. **Sincronizza** aggiorna nome, colore, ritratto e animazioni disponibili. Finché Muse è connesso, il simulatore mantiene il tuo avatar e le animazioni anche quando scegli un modello OpenRouter. Il ritratto resta sul simulatore e non viene inviato al modello. Il monitoraggio dell’attività del telefono è facoltativo e parte disattivato.
+In **Aspetto e animazioni** scegli il tema e regola l’avatar dal 50% al 100%. Il valore iniziale è 75%. **Sincronizza** aggiorna nome, colore, ritratto e animazioni disponibili. Finché Muse è connesso, il simulatore mantiene il tuo avatar e le animazioni anche quando scegli un modello OpenRouter. Il ritratto resta sul simulatore e non viene inviato al modello. Il monitoraggio dell’attività del telefono è facoltativo e parte disattivato.
 
 ## Console multiutente e OpenRouter
 

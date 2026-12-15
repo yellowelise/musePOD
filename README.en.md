@@ -16,6 +16,8 @@ Try the **M5Stack TriviaPOD** in your browser, talk to Muse and swipe through re
 
 In **Simulazione** (demo mode), hold the blue button or the space bar. Release it to see the sample reply. Try changing the text, adjusting the simulated battery level or switching to the offline scenario. Press **A** to toggle sound and **P** for standby.
 
+The small icons along the edge mark the physical buttons. Press the yellow button to mute or unmute the speaker. With sound on, up to six lines of text fit below the avatar.
+
 ## Touch bezel
 
 Start near the edge of the display and trace the circle with your finger. In the simulator, hold the left mouse button while dragging. A turquoise arc follows the gesture. Swipe horizontally across the center to switch screens.
@@ -79,7 +81,7 @@ python -m venv .tools\ble
 3. When **BLE WINDOWS** appears, open **Devices → Add Device** in the app within three minutes. Windows may advertise the PC name instead of MuseGadget.
 4. Wait for **Muse connesso**. Type a message or hold the blue button to record a voice note. Releasing the button or reaching the 30-second limit sends the audio to Muse.
 
-In **Aspetto e animazioni**, choose a theme and adjust the avatar from 50% to 100%. The default is 70%. **Sincronizza** refreshes the name, color, portrait and available animations. While Muse is connected, the simulator keeps your avatar and animations when you switch to an OpenRouter model. The portrait stays in the simulator and is never sent to the model. Following activity from the phone is optional and starts off.
+In **Aspetto e animazioni**, choose a theme and adjust the avatar from 50% to 100%. The default is 75%. **Sincronizza** refreshes the name, color, portrait and available animations. While Muse is connected, the simulator keeps your avatar and animations when you switch to an OpenRouter model. The portrait stays in the simulator and is never sent to the model. Following activity from the phone is optional and starts off.
 
 ## Multi-user console and OpenRouter
 

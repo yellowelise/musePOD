@@ -16,7 +16,7 @@ try{
   personal.checked=localStorage.getItem('musepod.avatar')!=='pixel'
   animate.checked=localStorage.getItem('musepod.animation')!=='off'
   theme.value=localStorage.getItem('musepod.theme')==='light'?'light':'dark'
-  size.value=localStorage.getItem('musepod.size')||'70'
+  size.value=localStorage.getItem('musepod.size')||size.defaultValue
 }catch{}
 $('avatarPercent').value=size.value+'%'
 size.oninput=()=>{

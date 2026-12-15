@@ -51,8 +51,8 @@ class View:
                 if command.startswith('caption=') and command[8:]:
                     self.reader.demo.append(dict(role='assistant', text=command[8:]))
                     self.reader.demo = self.reader.demo[-20:]
-        size = headers.get('X-Muse-Size','70')
-        size = int(size) if re.fullmatch(r'[5-9][0-9]|100',size) else 70
+        size = headers.get('X-Muse-Size','75')
+        size = int(size) if re.fullmatch(r'[5-9][0-9]|100',size) else 75
         avatar = live.avatars.get(headers.get('X-Muse-Theme'),live.avatars['dark'])
         image = None
         if (personal and live.service and avatar.owner and avatar.owner is live.service._routable()
