@@ -68,7 +68,7 @@ python -m venv .tools\ble
 3. When **BLE WINDOWS** appears, open **Devices → Add Device** in the app within three minutes. Windows may advertise the PC name instead of MuseGadget.
 4. Wait for **Muse connesso**. Type a message or hold the blue button to record a voice note. Releasing the button or reaching the 30-second limit sends the audio to Muse.
 
-In **Aspetto e animazioni**, choose a theme and adjust the avatar from 50% to 100%. The default is 70%. **Sincronizza** refreshes the name, color, portrait and available animations. Following activity from the phone is optional and starts off.
+In **Aspetto e animazioni**, choose a theme and adjust the avatar from 50% to 100%. The default is 70%. **Sincronizza** refreshes the name, color, portrait and available animations. While Muse is connected, the simulator keeps your avatar and animations when you switch to an OpenRouter model. The portrait stays in the simulator and is never sent to the model. Following activity from the phone is optional and starts off.
 
 ## Multi-user console and OpenRouter
 

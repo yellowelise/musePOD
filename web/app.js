@@ -171,7 +171,9 @@ async function loadCloud(){
       cloudModel=info.model
       cloudName=models.find(m=>m.id===cloudModel)?.name||''
       $('historyDialog').dataset.ai=cloudName
-      send('reset','caption=')
+      clearTimeout(timer)
+      if(canvas.dataset.reader)send('reset')
+      send('face=idle','level=0','caption=')
       check()
     }
     $('cloudNote').textContent=alternate()?(info.source==='none'?'Configura una chiave su Console POD.':'OpenRouter · chat di testo · chiave '+({system:'di sistema',user:'utente',pod:'del POD'}[info.source]||'')):''
@@ -224,6 +226,10 @@ function controls(){
 }
 function statusView(info){
   if(!real||opening)return
+  // The portrait belongs to the paired Muse session, whichever model replies.
+  const museConnected=info.state==='online'&&!pod
+  $('portrait').hidden=!museConnected
+  updateProfile(museConnected,info)
   if(pod)info={state:'online',note:'TriviaPOD collegato via USB'}
   if(alternate())info={state:'online',note:'OpenRouter · '+cloudName}
   $('usbPanel').hidden=!pod&&(alternate()||!['online','offline'].includes(info.state))
@@ -234,8 +240,6 @@ function statusView(info){
   $('session').hidden=!online
   $('openHistory').hidden=!!pod
   if(!online||pod)closeHistory()
-  $('portrait').hidden=!online||!!pod||alternate()
-  updateProfile(online&&!pod&&!alternate(),info)
   const pairing=info.state==='pairing'
   const stage=pairing?info.phase:info.state
   $('adapter').textContent=info.bluez?'BlueZ pronto.':'Attiva il Bluetooth di Windows.'
