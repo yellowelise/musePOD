@@ -3,7 +3,7 @@ import {closeHistory} from './history.js'
 import {searchSelect,setSelection,onSelection} from './search/picker.js'
 const $=id=>document.getElementById(id)
 const canvas=$('screen'), ctx=canvas.getContext('2d',{alpha:false})
-let queue=[], held=false, asleep=false, sound=true, zoom=100, timer, mode='idle'
+let queue=[], held=false, asleep=false, sound=true, volume=60, zoom=100, timer, mode='idle'
 const send=(...commands)=>queue.push(...commands)
 function state(label,...commands){
   $('state').textContent=label
@@ -15,7 +15,7 @@ function scene(name){
   mode=name
   $('sleep').textContent='Standby'
   $('btnB').classList.remove('pressed')
-  send('reset','battery='+$('battery').value,'usb='+Number($('usb').checked),'charging='+Number($('usb').checked),'speaker='+Number(sound))
+  send('reset','battery='+$('battery').value,'usb='+Number($('usb').checked),'charging='+Number($('usb').checked),'volume='+volume,'speaker='+Number(sound))
 
   if(name==='offline')state('SENZA RETE','wifi=no_network','link=offline','caption=Wi-Fi non disponibile')
   if(name==='error')state('ERRORE','face=error','caption=Connessione interrotta')
@@ -49,6 +49,7 @@ for(const b of [$('btnB'),$('talk')]){
 $('btnA').onclick=$('sound').onclick=()=>{
   sound=!sound
   if(!sound)window.speechSynthesis?.cancel()
+  if(sound&&!volume){volume=60;send('volume='+volume)}
   send('speaker='+Number(sound))
   $('sound').textContent=sound?'Audio attivo':'Audio muto'
 }
@@ -77,30 +78,77 @@ for(const [id,n] of [['plus',10],['minus',-10]])$(id).onclick=()=>{
   $('size').textContent=zoom+'%'
   $('pod').style.setProperty('--zoom',zoom/100)
 }
-let points=[]
+let points=[],pointer=null,streaming=false
 function point(e){
   const r=canvas.getBoundingClientRect()
-  return [e.clientX-r.left,e.clientY-r.top].map(v=>Math.max(0,Math.min(465,Math.floor(v*466/r.width)))).join(',')
+  return [e.clientX-r.left,e.clientY-r.top].map(v=>Math.max(0,Math.min(465,Math.floor(v*466/r.width))))
 }
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);points=[point(e)]}
-canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))points.push(point(e))}
+function flushStroke(up=false){
+  if(!points.length&&!up)return
+  const stride=Math.ceil(points.length/18)
+  const path=points.filter((_,i)=>i%stride===0||i===points.length-1)
+  if(up)path.push('up')
+  send('stroke='+path.join(';'))
+  points=[]
+}
+canvas.onpointerdown=e=>{
+  if(pointer!==null)return
+  pointer=e.pointerId
+  canvas.setPointerCapture(pointer)
+  points=[point(e)]
+}
+canvas.onpointermove=e=>{
+  if(pointer!==e.pointerId||asleep)return
+  const p=point(e)
+  if(!streaming){
+    const [x,y]=points[0]
+    // Stream rim turns while the finger is down. Keep taps and centre swipes
+    // on the existing single-request path.
+    streaming=Math.hypot(x-233,y-233)>=186&&Math.hypot(x-p[0],y-p[1])>=16
+  }
+  points.push(p)
+}
 canvas.onpointerup=e=>{
-  if(asleep)return $('sleep').click()
+  if(pointer!==e.pointerId)return
+  pointer=null
+  if(asleep){points=[];streaming=false;return $('sleep').click()}
   points.push(point(e))
-  const path=points.filter((_,i)=>i%Math.ceil(points.length/18)===0)
-  if(new Set(points).size<3)previewMotion('waking')
-  send(new Set(points).size<3?'tap='+point(e):'stroke='+[...path,point(e),'up'].join(';'))
+  if(!streaming&&new Set(points.map(String)).size<3){
+    previewMotion('waking')
+    send('tap='+point(e))
+    points=[]
+  }else flushStroke(true)
+  streaming=false
+}
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(pointer!==e.pointerId)return
+  if(streaming)send('stroke=up')
+  pointer=null
+  streaming=false
+  points=[]
 }
 async function render(){
   const start=performance.now()
   if(!document.hidden){
     try{
       const headers=frameHeaders(held,busy)
+      if(streaming)flushStroke()
       headers['X-Muse-Chat']=!real?'demo':pod?'usb':alternate()?'ai-'+cloudModel:'live'
       const response=await fetch('/frame',{method:'POST',headers,body:JSON.stringify(queue.splice(0))})
       if(!response.ok)throw Error(response.status)
       ctx.putImageData(new ImageData(new Uint8ClampedArray(await response.arrayBuffer()),466,466),0,0)
       rendered(response)
+      const audio=response.headers.get('X-Muse-Audio')
+      if(audio&&!queue.some(command=>command.startsWith('speaker='))){
+        const [level,enabled]=audio.split(' ').map(Number)
+        volume=level
+        canvas.dataset.volume=String(level)
+        if(sound&&!enabled)window.speechSynthesis?.cancel()
+        sound=!!enabled
+        const label=sound?'Audio attivo':'Audio muto'
+        if($('sound').textContent!==label)$('sound').textContent=label
+        $('sound').title='Volume '+level+'%'
+      }
       const reader=response.headers.get('X-Muse-Reader')
       if(reader)canvas.dataset.reader=reader
       else delete canvas.dataset.reader
@@ -350,6 +398,7 @@ async function ask(body){
     const local=window.speechSynthesis?.getVoices().find(v=>v.localService&&v.lang.startsWith('it'))
     if(sound&&local){
       const speech=new SpeechSynthesisUtterance(result.reply)
+      speech.volume=volume/100
       speech.voice=local
       speechSynthesis.speak(speech)
     }

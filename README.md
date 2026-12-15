@@ -16,6 +16,17 @@ Prova il **M5Stack TriviaPOD** nel browser, parla con Muse e rileggi gli ultimi 
 
 In **Simulazione**, tieni premuto il pulsante blu o la barra spaziatrice. Rilascia per vedere la risposta di esempio. Puoi modificare la frase, cambiare la batteria simulata e provare cosa succede senza rete. Premi **A** per l’audio e **P** per lo standby.
 
+## Ghiera touch
+
+Appoggia il dito vicino al bordo del display e segui la circonferenza. Nel simulatore tieni premuto il tasto sinistro del mouse durante il movimento. L’arco turchese segue il gesto. Per cambiare schermata, scorri in orizzontale passando dal centro.
+
+| Avatar | Cronologia | Impostazioni |
+|:---:|:---:|:---:|
+| ![Il volume sale all’85%](docs/images/dial-volume.png) | ![Lettura del messaggio precedente](docs/images/dial-history.png) | ![Voce evidenziata dalla ghiera](docs/images/dial-settings.png) |
+| Orario per alzare, antiorario per abbassare | Orario per i messaggi più recenti, antiorario per quelli precedenti | Orario per scendere, antiorario per risalire |
+
+Un quarto di giro cambia il volume di 25 punti. A zero l’audio si disattiva. Nelle liste, ogni 30° corrispondono a una voce. Tocca l’opzione evidenziata per aprirla. La rotazione da sola non modifica le impostazioni.
+
 ## Cronologia sul quadrante
 
 Dall’avatar, trascina il dito o il mouse **da sinistra verso destra**. La prima pagina mostra il messaggio più recente. Tocca **Prima** per andare indietro, **Dopo** per andare avanti e la freccia circolare per aggiornare. Scorri verticalmente per leggere un testo lungo.
@@ -119,6 +130,7 @@ Sul POD fisico scorri a destra per leggere la **chat principale** via Wi-Fi. Il 
 | `python3 scripts/check-avatar.py` | Debian | Ritratto sintetico e sincronizzazione |
 | `python3 scripts/test-pod-history.py` | Debian, dopo entrambe le compilazioni | Gesti e cronologia del firmware |
 | `node scripts/test-dial.cjs` | Windows, Muse collegato | Navigazione nelle due chat con messaggi |
+| `node scripts/test-rotation.cjs` | Windows, server locale attivo | Ghiera, volume, cronologia e impostazioni con mouse e tocco simulato |
 | `node scripts/screenshots.cjs` | Windows, server locale attivo | Rigenera le immagini in modalità demo |
 
 Per gli script Node installa Chrome ed esegui `npm install --prefix .tools playwright-core`. Il simulatore usa il profilo StopWatch adattato al TriviaPOD. Il codice in `scripts/` applica le personalizzazioni alla copia Linux dell’SDK.

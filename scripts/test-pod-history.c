@@ -1,5 +1,6 @@
 
 #include "muse_link.h"
+const char *pod_brand_id(void) { return "muse"; }
 extern void pod_history_forget(void);
 static void *token;
 static muse_link_req_cb deliver;
@@ -34,6 +35,25 @@ static lv_obj_t *reader_body(void)
     return lv_obj_get_child(lv_obj_get_child(muse_latest_reply_tile(), 2), 0);
 }
 
+static void turn(int start, int degrees)
+{
+    pointer_down = true;
+    for (int i = 0; i <= 24; ++i) {
+        float angle = (start + degrees * i / 24.0f) * 0.017453293f;
+        pointer.x = 233 + lroundf(206 * cosf(angle));
+        pointer.y = 233 + lroundf(206 * sinf(angle));
+        sim_time_advance_us(16000);
+        lv_indev_read(s_indev);
+        lv_timer_handler();
+    }
+    assert(dial.phase == DIAL_TURN);
+    assert(!lv_obj_has_flag(dial_light, LV_OBJ_FLAG_HIDDEN));
+    pointer_down = false;
+    lv_indev_read(s_indev);
+    advance_reply(200);
+    assert(lv_obj_has_flag(dial_light, LV_OBJ_FLAG_HIDDEN));
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 2);
@@ -43,16 +63,32 @@ int main(int argc, char **argv)
     muse_state_init();
     muse_board = sim_board_get();
     assert(muse_ui_start() == ESP_OK);
-    lv_indev_set_read_cb(s_indev, read_pointer);
+    dial_read_panel = read_pointer;
     advance_reply(200);
     assert(lv_tileview_get_tile_active(s_tv) == s_face && !token);
+    int volume = muse_settings_volume();
+    turn(-45, 90);
+    assert(muse_settings_volume() == volume + 25);
+    turn(45, -90);
+    assert(muse_settings_volume() == volume);
+    swipe(435, 230, 46, 230);
+    assert(lv_tileview_get_tile_active(s_tv) == s_settings);
+    turn(-30, 133);
+    lv_obj_t *list = dial_list();
+    assert(list && lv_obj_get_scroll_y(list) > 0);
+    int offset = lv_obj_get_scroll_y(list);
+    turn(103, -95);
+    assert(lv_obj_get_scroll_y(list) < offset);
+    assert(!muse_settings_ui_in_subpage() && muse_settings_volume() == volume);
+    swipe(56, 233, 413, 233);
+    assert(lv_tileview_get_tile_active(s_tv) == s_face);
     swipe(56, 233, 413, 233);
     assert(lv_tileview_get_tile_active(s_tv) == muse_latest_reply_tile());
     assert(!strcmp(url, "/chat/history?limit=1"));
     reply(108, "assistant", "Puoi rileggere i messaggi qui sul quadrante. Tocca Prima per tornare indietro.", true);
     assert(strstr(lv_label_get_text(reader_body()), "quadrante"));
     screenshot(argv[1]);
-    swipe(144, 384, 144, 384);
+    turn(200, -36);
     assert(strstr(url, "before_seq=108"));
     reply(107, "tool", "hidden", true);
     assert(strstr(url, "before_seq=107"));
@@ -60,6 +96,10 @@ int main(int argc, char **argv)
     char long_text[4200] = "";
     for (int i = 0; i < 95; ++i) strcat(long_text, "Testo lungo da leggere sul display. ");
     reply(106, "user", long_text, false);
+    assert(strstr(lv_label_get_text(reader_body()), "Testo lungo"));
+    turn(164, 36);
+    assert(strstr(lv_label_get_text(reader_body()), "quadrante"));
+    turn(164, -36);
     assert(strstr(lv_label_get_text(reader_body()), "Testo lungo"));
     swipe(210, 302, 210, 125);
     assert(lv_obj_get_scroll_y(lv_obj_get_parent(reader_body())) > 0);

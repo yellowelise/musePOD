@@ -9,7 +9,7 @@
 <button id="btnA" aria-label="Altoparlante" title="Altoparlante (A)"></button>
 <button id="btnB" aria-label="Parla" title="Tieni premuto per parlare (Spazio)"></button>
 <button id="pwr" aria-label="Standby" title="Standby (P)"></button>
-<div class="shell"><div class="glass"><canvas width="466" height="466" id="screen" aria-label="Display touch del TriviaPOD"></canvas>
+<div class="shell"><div class="glass"><canvas width="466" height="466" id="screen" aria-label="Display touch del TriviaPOD" aria-describedby="dialHelp"></canvas>
 <img id="podImage" alt="Anteprima generata. Tocca per chiudere" role="button" tabindex="0" hidden>
 <div id="podCode" hidden><span>ACCESSO CONSOLE</span><strong id="digits"></strong><small id="expiry"></small><button id="hideCode">Chiudi</button></div>
 </div></div></div></div>
@@ -67,6 +67,7 @@
 <p>Tieni premuto il tasto blu e rilascialo per vedere una risposta di esempio. Scorri verso destra sull’avatar per rileggere le risposte di prova.</p>
 </div><button id="talk">Tieni premuto per parlare <kbd>Spazio</kbd></button>
 <div class="pair"><button id="sound">Audio attivo</button><button id="sleep">Standby</button></div>
+<p id="dialHelp">Ruota il dito sul bordo per regolare il volume, sfogliare i messaggi o scorrere le impostazioni.</p>
 <div id="examples"><label>Risposta simulata<input id="reply" maxlength="100" value="Ciao! Sono Muse. Come posso aiutarti?"></label>
 <h3>Scenari</h3><div class="pair"><button data-mode="idle">Pronto</button><button id="openPair">Abbina telefono</button><button data-mode="offline">Senza rete</button><button data-mode="error">Errore</button></div>
 <label>Batteria <output id="pct">80%</output><input type="range" id="battery" value="80"></label>

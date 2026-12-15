@@ -16,6 +16,17 @@ Try the **M5Stack TriviaPOD** in your browser, talk to Muse and swipe through re
 
 In **Simulazione** (demo mode), hold the blue button or the space bar. Release it to see the sample reply. Try changing the text, adjusting the simulated battery level or switching to the offline scenario. Press **A** to toggle sound and **P** for standby.
 
+## Touch bezel
+
+Start near the edge of the display and trace the circle with your finger. In the simulator, hold the left mouse button while dragging. A turquoise arc follows the gesture. Swipe horizontally across the center to switch screens.
+
+| Avatar | History | Settings |
+|:---:|:---:|:---:|
+| ![Volume raised to 85%](docs/images/dial-volume.png) | ![Reading the previous message](docs/images/dial-history.png) | ![Highlighted settings row](docs/images/dial-settings.png) |
+| Clockwise raises the volume, counterclockwise lowers it | Clockwise for newer messages, counterclockwise for older ones | Clockwise moves down, counterclockwise moves up |
+
+A quarter turn adjusts the volume by 25 percentage points. At zero the speaker mutes. In lists, each 30° advances one item. Tap the highlighted option to open it. Turning the bezel alone leaves settings unchanged.
+
 ## Chat history on the dial
 
 From the avatar, **swipe or drag to the right**. The first page shows the latest message. Tap **Prima** for older messages, **Dopo** for newer ones and the circular arrow to refresh. Scroll vertically to read a long message.
@@ -119,6 +130,7 @@ On the physical POD, swipe right to read your **main chat** over Wi-Fi. The read
 | `python3 scripts/check-avatar.py` | Debian | Synthetic portrait and synchronization |
 | `python3 scripts/test-pod-history.py` | Debian, after both builds | Firmware gestures and chat history |
 | `node scripts/test-dial.cjs` | Windows, paired Muse | Navigation with messages in both chats |
+| `node scripts/test-rotation.cjs` | Windows, local server running | Bezel, volume, history and settings with mouse and simulated touch |
 | `node scripts/screenshots.cjs` | Windows, local server running | Regenerate the demo screenshots |
 
 For the Node scripts, install Chrome and run `npm install --prefix .tools playwright-core`. The simulator uses the StopWatch profile adapted to the TriviaPOD. The scripts in `scripts/` apply the changes to the Linux SDK checkout.

@@ -1,5 +1,6 @@
 from pathlib import Path
 from brands import with_brands
+from dial import with_dial
 src = Path.home() / 'musepod/sdk/esp32/simulator/src'
 main = src/'main.c'
 data = main.read_text()
@@ -58,7 +59,12 @@ ui = ui.replace(anchor, '''    if (s_face_bg) {
         lv_image_set_scale(s_face_bg, edge > 0 ? 256 * edge / s_w : 1);
         lv_obj_align(s_face_bg, LV_ALIGN_CENTER, 0, l ? l->y : 0);
     }''')
-(src/'pod_ui.c').write_text(with_brands(ui, src, simulator=True))
+ui = with_dial(with_brands(ui, src, simulator=True), src)
+# SDL routes mouse events only to its own unwrapped callback. The browser
+# instead feeds LVGL directly so a drag can continue across streamed frames.
+ui = ui.replace('    dial_init();', '    if (getenv("POD_STREAM")) dial_init();')
+ui += '\n' + Path('scripts/sim_dial.h').read_text()
+(src/'pod_ui.c').write_text(ui)
 cmake = src.parent/'CMakeLists.txt'
 data = cmake.read_text()
 if '"src/pod_ui.c"' not in data:

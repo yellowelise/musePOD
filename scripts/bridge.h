@@ -2,6 +2,24 @@
 #include <unistd.h>
 static FILE *frames;
 void pod_brand_set(const char *id);
+void pod_pointer(int x, int y, bool down);
+int pod_output_volume(void);
+static void stream_touch(char *path, bool tap)
+{
+    bool release = tap;
+    char *tail = NULL;
+    for (char *p = strtok_r(path, ";", &tail); p; p = strtok_r(NULL, ";", &tail)) {
+        int x, y;
+        if (!strcmp(p,"up")) { release = true; break; }
+        if (sscanf(p,"%d,%d",&x,&y) != 2 || x < 0 || y < 0 || x >= 466 || y >= 466) break;
+        pod_pointer(x, y, true);
+        render_for(tap ? 80 : 24, false);
+        if (tap) break;
+    }
+    if (!release) return;
+    pod_pointer(0, 0, false);
+    render_for(80, false);
+}
 void sim_history_state(FILE *out);
 bool sim_history_read(FILE *in, unsigned id, int rows);
 static int pod_init(void) {
@@ -39,6 +57,10 @@ static int stream_pod(void) {
         char *key = trim(line), *value = strchr(key, '=');
         if (value) {
             *value++ = 0;
+            if (!strcmp(key, "stroke") || !strcmp(key, "tap")) {
+                stream_touch(value, !strcmp(key,"tap"));
+                continue;
+            }
             if (!apply_setting(key, value, false)) fprintf(stderr,"Invalid %s\n",key);
             continue;
         }
@@ -47,6 +69,7 @@ static int stream_pod(void) {
         int w,h;
         if (!renderer || SDL_GetRendererOutputSize(renderer,&w,&h) || w!=466 || h!=466 ||
             SDL_RenderReadPixels(renderer,NULL,SDL_PIXELFORMAT_RGBA32,pixels,466*4)) return 1;
+        if (getenv("POD_DIAL")) fprintf(frames,"%d %d ",pod_output_volume(),muse_settings_speaker_on());
         if (getenv("POD_HISTORY")) sim_history_state(frames);
         if (fwrite(pixels,1,sizeof pixels,frames)!=sizeof pixels || fflush(frames)) break;
     }

@@ -1,6 +1,7 @@
 """Install the TriviaPOD reader in the build tree. Keep upstream and SDL UI intact."""
 from pathlib import Path
 from brands import with_brands
+from dial import with_dial
 
 root = Path.home() / 'musepod/sdk/esp32/components/muse'
 source = Path(__file__).parent
@@ -27,7 +28,7 @@ ui = (root / 'muse_ui.c').read_text()
 if ui.count('muse_latest_reply_build(') != 1 or 'muse_latest_reply_tick();' not in ui:
     raise RuntimeError('Unexpected SDK reading tile')
 ui = ui.replace('CONFIG_MUSE_LATEST_REPLY', '1').replace('"latest_reply"', '"history"')
-write(root / 'pod_history_ui.c', with_brands(ui, root))
+write(root / 'pod_history_ui.c', with_dial(with_brands(ui, root), root))
 write(root / 'pod_history.c', (source / 'pod_history.c').read_text())
 write(root / 'pod_history_page.h', (source / 'pod_history_page.h').read_text())
 write(root / '../../main/pod_cloud.c', (source / 'pod_cloud.c').read_text())

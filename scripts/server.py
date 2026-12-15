@@ -11,7 +11,7 @@ lock = threading.Lock()
 views = {}
 port = int(os.environ.get("MUSEPOD_PORT","8765"))
 origin = f"http://127.0.0.1:{port}"
-allowed = re.compile(r"(face|caption|battery|usb|charging|wifi|link|paired|sdk_token|speaker|level|asleep|stroke|tap|passkey|talk|brightness)=[^\x00-\x1f]{0,250}")
+allowed = re.compile(r"(face|caption|battery|usb|charging|wifi|link|paired|sdk_token|speaker|volume|level|asleep|stroke|tap|passkey|talk|brightness)=[^\x00-\x1f]{0,250}")
 class View:
     def __init__(self):
         self.proc = self.shown = None
@@ -36,7 +36,7 @@ class View:
         if self.proc is None or self.proc.poll() is not None or 'reset' in commands:
             self.close()
             self.proc = subprocess.Popen([binary,'--headless'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                    env=dict(os.environ,MUSE_SIM_BOARD='stopwatch',POD_STREAM='1',POD_HISTORY='1'))
+                    env=dict(os.environ,MUSE_SIM_BOARD='stopwatch',POD_STREAM='1',POD_HISTORY='1',POD_DIAL='1'))
             commands = ['sdk_token=1','paired=1','wifi=connected','link=online','face=idle','talk=button'] + commands
         proc, player = self.proc, self.player
         generation = headers.get('X-Muse-Generation')
@@ -72,17 +72,17 @@ class View:
         proc.stdin.write(b'\n')
         proc.stdin.flush()
         meta = proc.stdout.readline(80)
-        if not re.fullmatch(rb'\d+ (pod|main) \d+ \d+\n', meta):
+        if not re.fullmatch(rb'\d{1,3} [01] \d+ (pod|main) \d+ \d+\n', meta):
             self.close()
             raise RuntimeError('Stato del quadrante non valido')
-        ticket, chat, count, position = meta.decode().split()
+        volume, speaker, ticket, chat, count, position = meta.decode().split()
         body = proc.stdout.read(466*466*4)
         self.shown = image
         self.size = size
         if len(body)!=466*466*4:
             raise RuntimeError('Simulatore interrotto')
         self.reader.poll(proc.stdin, (int(ticket), chat, int(count), int(position)), live, mode)
-        return body, player.kind, (f'{chat} {count} {position}' if int(ticket) else '')
+        return body, player.kind, (f'{chat} {count} {position}' if int(ticket) else ''), f'{volume} {speaker}'
 
 
 def frame(commands, headers):
@@ -136,9 +136,10 @@ class Handler(SimpleHTTPRequestHandler):
             if not isinstance(commands,list) or not all(c=='reset' or allowed.fullmatch(c) for c in commands): raise ValueError
         except (ValueError,TypeError):
             return self.send_error(400)
-        data, kind, reader=frame(commands,self.headers)
+        data, kind, reader, audio=frame(commands,self.headers)
         self.send_response(200)
         self.send_header('X-Muse-Motion',kind)
+        self.send_header('X-Muse-Audio',audio)
         if reader: self.send_header('X-Muse-Reader',reader)
         self.send_header('Content-Type','application/octet-stream')
         self.send_header('Content-Length',str(len(data)))

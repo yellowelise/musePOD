@@ -144,10 +144,9 @@ static void fetch(void)
 }
 #endif
 
-static void navigate(lv_event_t *event)
+static void navigate_to(lv_obj_t *target)
 {
     if (!visible || request || atomic_load(&forgotten)) return;
-    lv_obj_t *target = lv_event_get_target(event);
     if (target == refresh) {
         clear_history();
         fetch();
@@ -163,6 +162,17 @@ static void navigate(lv_event_t *event)
         if (index_now && !showing_notice) --index_now;
         show(NULL);
     }
+}
+
+static void navigate(lv_event_t *event)
+{
+    navigate_to(lv_event_get_target(event));
+}
+
+void pod_history_step(int direction)
+{
+    lv_obj_t *button = direction > 0 ? newer : older;
+    if (visible && count && !lv_obj_has_state(button, LV_STATE_DISABLED)) navigate_to(button);
 }
 
 static lv_obj_t *control(int x, const char *label)
