@@ -1,6 +1,13 @@
 /* LVGL thread only. Shared by the TriviaPOD and the SDL display. */
 extern void pod_history_step(int direction);
+#ifdef ESP_PLATFORM
+#include "pod_endpoint.h"
+#endif
+#ifdef POD_LUA
+#include "pod_store_view.h"
+#else
 #include "pod_arcade.h"
+#endif
 static lv_indev_read_cb_t dial_read_panel;
 static lv_obj_t *dial_glow, *dial_light;
 static lv_style_t dial_focus;

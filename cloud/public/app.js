@@ -13,6 +13,11 @@ if(local){
   simulator.textContent='Apri il simulatore per il codice 2FA ↗'
   simulator.style.color='inherit'
   $('auth').querySelector('.fine').replaceChildren(simulator)
+  const apps=simulator.cloneNode()
+  apps.href='http://localhost:8765/#apps'
+  apps.textContent='Store e Le mie app nel simulatore ↗'
+  $('auth').querySelector('.fine').append(document.createElement('br'),apps)
+  $('home').querySelector('.intro').append(apps.cloneNode(true))
   $('pairButton').textContent='Configura il POD autonomo via USB'
   $('pairButton').addEventListener('click',event=>{
     event.stopImmediatePropagation()

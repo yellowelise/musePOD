@@ -1,5 +1,6 @@
 from pathlib import Path
 from brands import with_brands
+from lua_build import CORE, install as install_lua
 from dial import with_dial
 from face import BOTTOM_X, BOTTOM_Y, TOP_X, TOP_Y, compact_home, face_layout
 src = Path.home() / 'musepod/sdk/esp32/simulator/src'
@@ -69,6 +70,26 @@ ui = with_dial(with_brands(ui, src, simulator=True), src)
 ui = ui.replace('    dial_init();', '    if (getenv("POD_STREAM")) dial_init();')
 ui += '\n' + Path('scripts/sim_dial.h').read_text()
 (src/'pod_ui.c').write_text(ui)
+def copy_if_changed(path, text):
+    if not path.exists() or path.read_text()!=text:
+        path.write_text(text)
+
+scripts = Path(__file__).resolve().parent
+install_lua(src, scripts, copy_if_changed, True)
+for name in ('sim_store.c','sim_store_io.h','pod_tone_api.h'):
+    copy_if_changed(src/name,(scripts/name).read_text())
+copy_if_changed(src/'store.cmake','''
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+get_target_property(store_sources muse_simulator SOURCES)
+get_target_property(store_includes muse_simulator INCLUDE_DIRECTORIES)
+get_target_property(store_libs muse_simulator LINK_LIBRARIES)
+add_executable(pod_store_simulator ${store_sources} src/sim_store.c
+    '''+' '.join('src/pod_lua/'+f+'.c' for f in CORE)+''')
+target_include_directories(pod_store_simulator PRIVATE ${store_includes})
+target_compile_definitions(pod_store_simulator PRIVATE POD_LUA=1 POD_SIM_STORE=1 LUAI_MAXCCALLS=20
+    $<TARGET_PROPERTY:muse_simulator,COMPILE_DEFINITIONS>)
+target_link_libraries(pod_store_simulator PRIVATE ${store_libs} OpenSSL::Crypto)
+''')
 cmake = src.parent/'CMakeLists.txt'
 data = cmake.read_text()
 if '"src/pod_home.c"' not in data:
@@ -79,4 +100,6 @@ if '"src/pod_history.c"' not in data:
     data = data.replace('"src/pod_ui.c"', '"src/pod_ui.c"\n    "src/pod_history.c"', 1)
     data = data.replace('list(REMOVE_ITEM caption_sources src/main.c',
                         'list(REMOVE_ITEM caption_sources src/main.c "src/pod_ui.c" "src/pod_history.c"')
-cmake.write_text(data)
+if 'include(src/store.cmake)' not in data:
+    data += '\ninclude(src/store.cmake)\n'
+copy_if_changed(cmake,data)

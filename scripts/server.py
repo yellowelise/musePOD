@@ -8,10 +8,14 @@ from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 binary = Path(__file__).resolve().with_name("muse_simulator")
+classic_binary = binary.with_suffix('.arcade')
+sim_state = Path(os.environ.get('MUSEPOD_SIM_STATE', Path.home()/'.local/state/musepod/simulator')).resolve()
+sim_state.mkdir(mode=0o700,parents=True,exist_ok=True)
 lock = threading.Lock()
 views = {}
 port = int(os.environ.get("MUSEPOD_PORT","8765"))
 origin = f"http://127.0.0.1:{port}"
+loopback_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 allowed = re.compile(r"(face|caption|battery|usb|charging|wifi|link|paired|sdk_token|speaker|volume|level|asleep|stroke|tap|passkey|talk|brightness)=[^\x00-\x1f]{0,250}"
                      r"|reply=[^\x00]{1,65536}"
                      r"|models=(?:demo|saved|error|list \d{1,3} [01]|[a-zA-Z0-9._:/~+-]{1,223}\|[^|\x00-\x1f]{1,100}\|[^|\x00-\x1f]{0,70})"
@@ -19,6 +23,7 @@ allowed = re.compile(r"(face|caption|battery|usb|charging|wifi|link|paired|sdk_t
 class View:
     def __init__(self):
         self.proc = self.shown = None
+        self.build = None
         self.size = None
         self.player = Player()
         self.reader = Reader()
@@ -37,10 +42,16 @@ class View:
         self.shown = self.proc = None
 
     def render(self, commands, headers):
-        if self.proc is None or self.proc.poll() is not None or 'reset' in commands:
+        # simulator.sh atomically replaces the renderer. Existing tabs otherwise
+        # keep streaming the old executable as long as they remain open.
+        renderer = classic_binary if headers.get('X-Pod-Classic')=='1' else binary
+        info = renderer.stat()
+        build = (renderer, info.st_ino, info.st_mtime_ns, info.st_size)
+        if self.proc is None or self.proc.poll() is not None or 'reset' in commands or self.build != build:
             self.close()
-            self.proc = subprocess.Popen([binary,'--headless'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            self.proc = subprocess.Popen([renderer,'--headless'], cwd=sim_state, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                     env=dict(os.environ,MUSE_SIM_BOARD='stopwatch',POD_STREAM='1',POD_HISTORY='1',POD_DIAL='1',POD_ARCADE='1',POD_MODELS='1'))
+            self.build = build
             commands = ['sdk_token=1','paired=1','wifi=connected','link=online','face=idle','talk=button'] + commands
         proc, player = self.proc, self.player
         generation = headers.get('X-Muse-Generation')
@@ -136,7 +147,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header('Cache-Control','no-store')
         super().end_headers()
     def do_POST(self):
-        if self.headers.get('Origin')!=origin or self.headers.get('Host')!=f'127.0.0.1:{port}':
+        host = self.headers.get('Host')
+        if host not in loopback_hosts or self.headers.get('Origin') != f'http://{host}':
             return self.send_error(403)
         try:
             n=int(self.headers['Content-Length'])

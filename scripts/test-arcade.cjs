@@ -8,7 +8,7 @@ const assert=require('node:assert/strict')
     const errors=[]
     p.on('pageerror',e=>errors.push(e.message))
     await p.route('**/muse/**',route=>{errors.push('Online request in demo');return route.abort()})
-    await p.goto('http://127.0.0.1:8765/#demo')
+    await p.goto('http://127.0.0.1:8765/?classic=1#demo')
     const screen=p.locator('#screen')
     const page=n=>p.waitForFunction(n=>Number(document.querySelector('#screen').dataset.page)===n,n)
     await p.waitForSelector('#screen[data-volume]')

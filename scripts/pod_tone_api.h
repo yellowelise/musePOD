@@ -7,3 +7,4 @@ bool pod_tone_save(int profile);
 bool pod_tone_preview(int profile);
 void pod_tone_cancel(void);
 int pod_tone_preview_status(void);
+void pod_game_note(int note);

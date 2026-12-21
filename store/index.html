@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>musePOD · Store</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:0 6vw 3rem;background:#0b1020;color:#f5f7ff;max-width:1380px;font:16px/1.5 system-ui,sans-serif}
+header,footer{display:flex;justify-content:space-between;align-items:center;padding:24px 0;border-bottom:1px solid #29334b}
+header strong{font-size:23px;letter-spacing:-1px}
+b,small,a{color:#70edce}small{font-size:12px;font-weight:650;letter-spacing:1px;text-transform:uppercase}
+h1{font-size:clamp(38px,6vw,78px);letter-spacing:-.06em;line-height:1.04;margin:48px 0 16px}
+p{color:#bdc8e0;max-width:670px;margin:0}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:30px 0 26px}
+button{color:#d8e1ff;font:inherit;border:1px solid #3a4767;border-radius:28px;padding:8px 16px;cursor:pointer;background:transparent}
+button[aria-pressed=true]{color:#10202a;background:#70edce;border-color:#70edce}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px}
+article{border:1px solid #303e5a;border-radius:18px;overflow:hidden;background:#151f35}
+img{image-rendering:pixelated;width:100%;height:auto;display:block}
+article div{padding:18px}
+article p,footer{font-size:14px}h2{font-size:23px;margin:4px 0 8px;line-height:1.2}
+#more{margin:28px auto 0;text-align:center}
+#more button{margin-left:12px}
+footer{margin-top:30px;flex-wrap:wrap;gap:12px}
+</style>
+<header><strong>muse<b>POD</b> Store</strong><small>COUNT app</small></header>
+<h1>App e giochi per il tuo POD.</h1>
+<p>Collega il POD al Wi-Fi, scorri a sinistra dal quadrante e apri <b>Store</b>. Con Lua Engine 2 premi la freccia a sinistra di <b>Tutte</b> per i 30 nuovi giochi. Ritrovi le app installate in <b>Le mie app</b>, anche senza Internet.</p>
+<nav aria-label="Categorie"></nav>
+<main></main>
+<div id="more"><span role="status"></span> <button>Carica altre app</button></div>
+<footer><span>musePOD · Catalogo per firmware Store</span><a href="/v1/catalog.json">Catalogo JSON</a></footer>
+<script>
+const nav=document.querySelector("nav"), grid=document.querySelector("main")
+const more=document.querySelector("#more"), statusText=more.querySelector("span"), button=more.querySelector("button")
+let active
+function element(tag,text){
+ const node=document.createElement(tag)
+ node.textContent=text
+ return node
+}
+function card(item){
+ const article=element("article",""), img=new Image(152,54), body=element("div","")
+ img.alt=""
+ img.src="/"+item.id+".png"
+ article.dataset.type=item.category
+ body.append(element("small",item.category+" · "+Math.ceil(item.size/1024)+" KiB"),
+             element("h2",item.name),element("p",item.description))
+ article.append(img,body)
+ return article
+}
+const observer="IntersectionObserver" in window ? new IntersectionObserver(entries=>{
+ if(entries.some(entry=>entry.isIntersecting))load()
+},{rootMargin:"0px 0px 200px"}) : null
+async function load(){
+ const state=active
+ if(state.busy||state.done||state.failed)return
+ state.busy=true
+ observer?.disconnect()
+ button.hidden=true
+ statusText.textContent="Caricamento…"
+ const start=grid.childElementCount
+ try{
+  const response=await fetch("/v1/p"+state.group+"-"+start/10+".json",{signal:state.controller.signal})
+  if(!response.ok)throw Error()
+  const page=await response.json()
+  if(state!==active)return
+  if(page.group!==state.group||page.start!==start||page.items.length!==Math.min(10,page.total-start))throw Error()
+  if(start && state.revision!==page.revision){select(state.group);return}
+  state.revision=page.revision
+  grid.append(...page.items.map(card))
+  state.done=grid.childElementCount===page.total
+  statusText.textContent=grid.childElementCount+" di "+page.total+" app"
+  button.textContent="Carica altre app"
+  button.hidden=state.done
+  if(!state.done)observer?.observe(more)
+ }catch(error){
+  if(state!==active)return
+  state.failed=true
+  statusText.textContent="Caricamento non riuscito"
+  button.textContent="Riprova"
+  button.hidden=false
+ }finally{state.busy=false}
+}
+function select(group){
+ active?.controller.abort()
+ active={group,controller:new AbortController()}
+ Array.from(nav.children).forEach((b,i)=>b.setAttribute("aria-pressed",i===group))
+ grid.replaceChildren()
+ load()
+}
+button.onclick=()=>{active.failed=false;load()}
+;["Tutte","Strumenti","Classici","Azione","Rompicapo","Avventure","Novità"].forEach((name,i)=>{
+ const b=element("button",name)
+ b.onclick=()=>select(i)
+ nav.append(b)
+})
+select(0)
+</script>
+</html>

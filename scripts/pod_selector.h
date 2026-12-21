@@ -69,6 +69,16 @@ static void picker_open(lv_event_t *event)
 #endif
 }
 
+static void picker_attach(void)
+{
+    lv_obj_t *launch=lv_obj_create(s_face);
+    lv_obj_remove_style_all(launch);
+    lv_obj_set_size(launch,66,66);
+    lv_obj_align_to(launch,brand_view,LV_ALIGN_CENTER,0,0);
+    lv_obj_remove_flag(launch,LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(launch,picker_open,LV_EVENT_SHORT_CLICKED,NULL);
+}
+
 static void picker_button(int x,int y,int w,const char *label,int action)
 {
     lv_obj_t *b=pod_card(picker.root,x,y,w,50,deck_dim,picker_tap,action);

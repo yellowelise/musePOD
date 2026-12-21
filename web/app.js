@@ -4,6 +4,8 @@ import {diagnostics} from './diagnostics.js'
 import {tiltControl} from './tilt.js'
 import {searchSelect,setSelection,onSelection} from './search/picker.js'
 const $=id=>document.getElementById(id)
+let classic=new URLSearchParams(location.search).get('classic')==='1'
+const appButton=()=>classic?'Giochi e strumenti offline':'Store e Le mie app'
 const canvas=$('screen'), ctx=canvas.getContext('2d',{alpha:false})
 const tilt=tiltControl($('tiltPad'),$('pod'),$('tiltLabel'))
 let queue=[], held=false, asleep=false, sound=true, volume=60, zoom=100, timer, mode='idle'
@@ -96,14 +98,30 @@ function flushStroke(up=false){
   send('stroke='+path.join(';'))
   points=[]
 }
+let gameAudio
+function gameNote(n){
+  if(!sound||!gameAudio||gameAudio.state!=='running')return
+  const osc=gameAudio.createOscillator(),gain=gameAudio.createGain(),now=gameAudio.currentTime
+  osc.type='triangle'
+  osc.frequency.value=[330,392,440,494,523,659,784,880][n-1]
+  gain.gain.setValueAtTime(volume*.001,now)
+  gain.gain.linearRampToValueAtTime(0,now+.08)
+  osc.connect(gain).connect(gameAudio.destination)
+  osc.start(now)
+  osc.stop(now+.08)
+}
 canvas.onpointerdown=e=>{
+  if(offlinePage && window.AudioContext && sound){
+    gameAudio??=new AudioContext()
+    if(gameAudio.state==='suspended')gameAudio.resume().catch(()=>{})
+  }
   if(pointer!==null)return
   pointer=e.pointerId
   canvas.setPointerCapture(pointer)
   points=[point(e)]
   // A stationary finger produces no pointermove. Send its down event now
   // so the display can pause before the current page expires.
-  if(replying&&!asleep&&!offlinePage)streaming=true
+  if(!asleep&&((replying&&!offlinePage)||(!classic&&offlinePage===1)))streaming=true
 }
 canvas.onpointermove=e=>{
   if(pointer!==e.pointerId||asleep)return
@@ -137,6 +155,23 @@ function cancelStroke(){
 canvas.onpointercancel=canvas.onlostpointercapture=e=>{
   if(pointer===e.pointerId)cancelStroke()
 }
+let wheelDistance=0,wheelFrame=0
+canvas.addEventListener('wheel',e=>{
+  if(classic||offlinePage!==1||asleep||pointer!==null||!e.deltaY||e.ctrlKey)return
+  e.preventDefault()
+  wheelDistance+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?204:1)
+  if(wheelFrame)return
+  wheelFrame=requestAnimationFrame(()=>{
+    wheelFrame=0
+    const dy=Math.sign(wheelDistance)*Math.min(168,Math.max(18,Math.abs(wheelDistance)))
+    wheelDistance=0
+    if(!classic&&offlinePage===1&&!asleep&&pointer===null&&dy){
+      // Start on the list margin so a small wheel delta can never tap an app.
+      const path=Array.from({length:9},(_,i)=>[39,Math.round(230+dy*(.5-i/8))])
+      send('stroke='+path.join(';')+';up')
+    }
+  })
+},{passive:false})
 window.addEventListener('blur',cancelStroke)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelStroke()})
 function showReply(text){
@@ -149,6 +184,7 @@ async function render(){
   if(!document.hidden&&(!asleep||queue.length||start-lastFrame>=60000)){
     try{
       const headers=frameHeaders(held,busy)
+      if(classic)headers['X-Pod-Classic']='1'
       const sample=tilt.sample()
       if(sample&&!asleep)send(sample)
       if(streaming)flushStroke()
@@ -161,12 +197,13 @@ async function render(){
       if(replying&&!active&&$('state').textContent==='RISPOSTA'&&!queue.length)state(real?'MUSE':'PRONTO')
       replying=active
       const request=response.headers.get('X-Pod-Models')
-      if(request)dialModels(request)
+      if(/^~note[1-8]$/.test(request))gameNote(Number(request.at(-1)))
+      else if(request)dialModels(request)
       const page=Number(response.headers.get('X-Pod-Page'))
       if(page!==offlinePage){
         offlinePage=page
         canvas.dataset.page=String(page)
-        $('arcade').textContent=page?'Torna al quadrante':'Giochi e strumenti offline'
+        $('arcade').textContent=page?'Torna al quadrante':appButton()
         if(page){closeImage();hideCode();if(real)micUp(false)}
         controls()
       }
@@ -617,8 +654,15 @@ $('plug').onclick=async()=>{
   }
 }
 function openMode(){
-  const arcade=location.hash==='#arcade'
-  if(switchMode(!arcade&&location.hash!=='#demo')&&arcade)send('arcade=open')
+  const apps=location.hash==='#apps'||location.hash==='#arcade'
+  classic=location.hash==='#arcade'||new URLSearchParams(location.search).get('classic')==='1'
+  $('appHelp').hidden=classic
+  $('arcade').textContent=appButton()
+  const hash=location.hash
+  if(switchMode(!apps&&hash!=='#demo')&&apps){
+    history.replaceState(null,'',hash)
+    send('arcade=open')
+  }
 }
 if(location.hash!=='#demo')openMode()
 diagnostics(()=>({frames:lastFrame>0&&performance.now()-lastFrame<(asleep?65000:5000),usb:!!pod}))

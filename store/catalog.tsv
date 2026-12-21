@@ -1,0 +1,29 @@
+tris|Tris|1|Allinea tre segni prima del POD.|2
+eco|Eco|1|Ripeti la sequenza di colori.|2
+labirinto|Labirinto|1|Inclina il POD o tocca per raggiungere la stella.|2
+coppie|Coppie|1|Trova le sei coppie nascoste.|2
+luci|Luci|1|Spegni tutte le luci della griglia.|2
+riflessi|Riflessi|1|Tocca appena il segnale diventa verde.|2
+orbita|Orbita|2|Tocca quando la sfera entra nel settore verde.|2
+scudo|Scudo|2|Trascina lo scudo e proteggi il centro.|2
+rimbalzo|Rimbalzo|2|Muovi la racchetta e respingi la palla.|2
+corsie|Corsie|2|Cambia pista per prendere le stelle ed evita le mine.|2
+spilli|Spilli|2|Inserisci otto spilli senza collisioni.|2
+anelli|Anelli|3|Porta in alto i segni sui tre anelli.|2
+nodi|Nodi|3|Scambia le stelle per sciogliere tutti i nodi.|2
+memoria|Memoria|3|Ricorda la posizione dei numeri da 1 a 8.|2
+solitario|Solitario|3|Salta le pedine fino a lasciarne una sola.|2
+sonar|Sonar|3|Trova il bersaglio nascosto in otto tentativi.|2
+bosco|Bosco|4|Aiuta la volpe a saltare i ceppi.|2
+laguna|Laguna|4|Nuota tra i coralli senza toccarli.|2
+cosmo|Cosmo|4|Difendi la navicella dalle meteore.|2
+lucciole|Lucciole|4|Cattura solo le lucciole dorate.|2
+slalom|Slalom|4|Scegli la corsia con la stella.|2
+totem|Totem|4|Impila dieci blocchi senza farli cadere.|2
+timer|Timer|0|Conto alla rovescia con segnale sonoro.|3
+cronometro|Cronometro|0|Misura il tempo con pausa e azzeramento.|3
+volume|Volume|0|Regola il volume del POD a passi del 5%.|2
+voce|Voce|0|Ascolta e salva il timbro di Muse Live.|2
+focus|Focus|0|Alterna lavoro e pause di cinque minuti.|2
+contatore|Contatore|0|Conta fino al tuo obiettivo.|2
+ritmo|Ritmo|2|Ferma la barra al 50% per fare 100 punti.|2

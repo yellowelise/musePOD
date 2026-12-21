@@ -102,6 +102,7 @@ def package():
         publish(Path(tmp),out,sdk,version)
     shutil.copytree(flasher/'vendor/esp-web-tools',out/'vendor/esp-web-tools',dirs_exist_ok=True)
     shutil.copyfile(repo/'LICENSE',out/'LICENSE')
+    shutil.copyfile(ROOT/'scripts/lua/LICENSE.txt',out/'LICENSE-Lua.txt')
     for js in flasher.glob('*.js'):
         if js.name!='page.js': shutil.copyfile(js,out/js.name)
     (out/'page.js').write_text(page)

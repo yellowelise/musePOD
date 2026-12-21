@@ -6,7 +6,7 @@
 
 Prova il **M5Stack TriviaPOD** nel browser, parla con Muse e rileggi gli ultimi messaggi scorrendo sul quadrante. Puoi cominciare con risposte simulate, senza scheda, account o microfono. Se hai un TriviaPOD fisico puoi anche compilare il firmware Wi-Fi e usarlo senza PC.
 
-[Primo avvio](#primo-avvio) · [Cronologia](#cronologia-sul-quadrante) · [Abbinamento](#collega-il-tuo-muse) · [Firmware](#triviapod-fisico) · [Sviluppo](#sviluppo)
+[Primo avvio](#primo-avvio) · [Cronologia](#cronologia-sul-quadrante) · [Abbinamento](#collega-il-tuo-muse) · [Firmware](#triviapod-fisico) · [App Lua](docs/app-lua.md) · [Sviluppo](#sviluppo)
 
 ## Una conversazione sul quadrante
 
@@ -24,7 +24,15 @@ In **Display → Text size** scegli la dimensione delle risposte, anche con l’
 
 ## Giochi offline
 
-Dal quadrante scorri **verso sinistra** per aprire **POD Arcade** e scegliere **Giochi** o **Strumenti**. Scorri ancora a sinistra per le impostazioni. Il pallino acceso indica la pagina attuale fra le quattro del POD o le cinque del simulatore, che include anche Stato. Nel simulatore puoi anche premere **Giochi e strumenti offline** oppure [aprire Arcade nel browser](http://127.0.0.1:8765/#arcade) con il server locale attivo. I giochi girano sul quadrante, senza account, Wi-Fi o chiamate a pagamento.
+Sul POD fisico con firmware autonomo scorri **verso sinistra** dal quadrante. Apri **Store** per installare via Wi-Fi i giochi e gli strumenti del [catalogo condiviso](https://store-pod.pubblica.app/). In **Le mie app** puoi aprirli offline o rimuoverli. Scorri ancora a sinistra per le impostazioni. Consulta la [guida alle app Lua](docs/app-lua.md) per aggiornamenti e script personali.
+
+### Store nel simulatore
+
+Apri [Store e Le mie app](http://localhost:8765/#apps) oppure scorri verso sinistra dal quadrante. Il simulatore usa lo stesso catalogo illustrato e lo stesso interprete Lua del firmware. Le app installate sul PC rimangono in `~/.local/state/musepod/simulator/.podstore` in Debian. La memoria simulata è separata dal POD fisico. La console USB è su [localhost:8766/diretto](http://localhost:8766/diretto).
+
+### Arcade classico
+
+Per provare i giochi integrati descritti qui sotto [apri Arcade classico](http://127.0.0.1:8765/#arcade). I comandi e la grafica delle versioni Lua possono differire.
 
 Usa le frecce laterali per sfogliare i **22 giochi**. I quattro indicatori sotto il titolo mostrano la pagina attiva. **Menu** riapre la pagina da cui hai scelto il gioco.
 
@@ -128,7 +136,7 @@ wsl -d Debian
 
 ```bash
 sudo apt update
-sudo apt install -y git build-essential cmake ninja-build python3 python3-venv python3-dbus python3-gi python3-pil
+sudo apt install -y git build-essential cmake ninja-build python3 python3-venv python3-dbus python3-gi python3-pil libssl-dev curl
 python3 -m venv ~/musepod/chat
 ~/musepod/chat/bin/python -m pip install -r scripts/linux-requirements.txt
 bash scripts/simulator.sh
@@ -165,7 +173,7 @@ In **Aspetto e animazioni** scegli il tema e regola l’avatar dal 50% al 100%. 
 
 Per una nuova richiesta, se il tuo account supporta le chiamate, tocca il logo in basso a destra e scegli **Muse Live**. Tieni premuto il **blu** mentre parli, poi rilascialo e ascolta. Se Muse chiede conferma, tieni premuto di nuovo il blu e rispondi a voce nella stessa chiamata. Aspetta l’esito. Il **giallo** chiude la chiamata e da solo non rifiuta una richiesta. Scegli **Muse** per tornare alle note vocali. La funzione Live è sperimentale e riguarda il microfono del POD fisico. Il simulatore e la chat USB usano il percorso con conferma nell’app.
 
-**Timbro di Muse Live.** Sul POD fisico scorri a sinistra dall’avatar e apri **Strumenti → Voce**. Le frecce scorrono tra **Originale**, **Calda**, **Profonda**, **Chiara** e **Acuta**. Premi **Ascolta** per sentire un esempio offline con il filtro scelto. È una registrazione di prova dell’SDK, quindi la voce in chiamata può essere diversa. **Salva** applica la scelta alle chiamate successive e la conserva al riavvio. Con **Indietro** esci senza salvare le modifiche. Per disattivare il filtro salva **Originale**.
+**Timbro di Muse Live.** Sul POD fisico scorri a sinistra dall’avatar, installa **Voce** dallo **Store** e apri **Le mie app → Voce → Apri**. Le frecce scorrono tra **Originale**, **Calda**, **Profonda**, **Chiara** e **Acuta**. Premi **Ascolta** per sentire un esempio offline con il filtro scelto. È una registrazione di prova dell’SDK, quindi la voce in chiamata può essere diversa. **Salva** applica la scelta alle chiamate successive e la conserva al riavvio. Con **Indietro** esci senza salvare le modifiche. Per disattivare il filtro salva **Originale**.
 
 Il POD modifica localmente l’altezza della voce ricevuta. La voce generata da Muse resta la stessa. Il filtro non cambia il microfono, la voce del simulatore o le note vocali e non richiede una chiave OpenRouter.
 
@@ -193,7 +201,7 @@ In **Modelli AI → Modifica e prova** puoi sostituire il modello della categori
 
 Scegli **Immagini → FLUX.2 Klein 4B** e invia una descrizione dalla console, dal simulatore o dalla chat USB. Ogni richiesta genera un’immagine a pagamento. Nel simulatore tocca l’anteprima per tornare all’avatar. Sulla scheda fisica compare una conferma. In **Galleria** puoi aprire, scaricare ed eliminare fino a 30 immagini per POD. La prova amministrativa scarta l’immagine di test.
 
-**Voce.** Al riavvio il tasto blu fisico usa Muse. Per inviare note a pagamento scegli un modello con ingresso audio, aggiorna **AI / 2FA** e apri **POD Arcade → Strumenti → Voce → Cambia canale**. Verifica il nome, torna all’avatar e tieni premuto il tasto. Nel simulatore attiva la casella vocale del modello in **Il mio Muse**. La cronologia nativa della scheda resta su Muse.
+**Voce.** Al riavvio il tasto blu fisico usa Muse. Per inviare note a pagamento scegli un modello con ingresso audio, aggiorna **AI / 2FA** e seleziona **Le mie app → Voce → Apri → Attiva note a pagamento**. Verifica il nome, torna all’avatar e tieni premuto il tasto. Nel simulatore attiva la casella vocale del modello in **Il mio Muse**. La cronologia nativa della scheda resta su Muse.
 
 **Consumi e recupero.** In **Consumi** trovi chiave attiva, costi e soglia mensile in USD. La soglia blocca gli invii successivi quando i costi comunicati la raggiungono. Un’ultima richiesta può superarla e alcuni costi possono mancare. Se la rete cade, usa **Recupera ultima risposta** nel simulatore o **Recupera** nella console prima di inviare di nuovo. Un esito incerto richiede una verifica anche in Galleria.
 

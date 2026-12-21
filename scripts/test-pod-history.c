@@ -179,7 +179,7 @@ int main(int argc, char **argv)
     assert(voice->px < 180 && voice->px >= 108);
     assert(voice->y + voice->px / 2 + 8 <= voice->top);
     lv_obj_t *hints[] = {s_ptt_hint, s_spk_hint, s_pwr_hint, brand_view};
-    const float angles[] = {44, -44, -133, 133};
+    const float angles[] = {44, -44, -133, 134.6f};
     for (size_t i = 0; i < sizeof(hints) / sizeof(hints[0]); i++) {
         lv_area_t box;
         lv_obj_get_coords(hints[i], &box);
@@ -192,9 +192,13 @@ int main(int argc, char **argv)
         }
         int x = box.x1 + size / 2 - s_w / 2, y = box.y1 + size / 2 - s_h / 2;
         float rad = angles[i] * 0.017453293f;
-        float radius=i<2 ? 200 : 214;
+        float radius=hints[i]==s_pwr_hint ? 214 : hints[i]==brand_view ? 205 : 200;
         assert(fabsf(x - radius * sinf(rad)) < 1 && fabsf(y + radius * cosf(rad)) < 1);
         int half = hints[i] == brand_view ? (size * lv_image_get_scale(brand_view) + 511) / 512 : size / 2;
+        if(hints[i]==brand_view){
+            assert((size * lv_image_get_scale(brand_view) + 128) / 256 == 30);
+            assert(hypotf(x,y)+half<=s_w/2-11);
+        }
         int height = lv_font_get_line_height(voice->font);
         for (int row = 0; row < voice->lines; ++row) {
             int y0 = voice->top + row * (height + CAPTION_LINE_SPACE);
@@ -335,7 +339,7 @@ int main(int argc, char **argv)
     selected_model="muse";
     advance_reply(500);
     assert(lv_obj_get_height(s_state_lbl)>=lv_font_get_line_height(&lv_font_montserrat_28));
-    swipe(390,379,390,379);
+    swipe(379,377,379,377);
     assert(picker.root && picker.state==MODELS_READY);
     if(getenv("POD_PREVIEW"))screenshot("pod-models.ppm");
     swipe(343,356,343,356);

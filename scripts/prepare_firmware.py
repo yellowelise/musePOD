@@ -4,6 +4,7 @@ import json
 import os
 from brands import with_brands
 from dial import with_dial
+from lua_build import install as install_lua
 from face import compact_home, face_layout, replace_once
 
 root = Path.home() / 'musepod/sdk/esp32/components/muse'
@@ -334,7 +335,10 @@ insert('CMakeLists.txt', '        list(APPEND srcs "muse_home.c" "muse_type.c" "
 write(root / 'pod_history.c', (source / 'pod_history.c').read_text())
 write(root / 'pod_history_page.h', (source / 'pod_history_page.h').read_text())
 write(root / '../../main/pod_cloud.c', (source / ('pod_direct.c' if direct else 'pod_cloud.c')).read_text())
-write(root / 'pod_endpoint.h', '#define POD_DIRECT 1\n' if direct else '/* hosted */\n')
+write(root / 'pod_endpoint.h', '#define POD_DIRECT 1\n#define POD_LUA 1\n' if direct else '/* hosted */\n')
+install_lua(root,source,write,direct)
+insert('CMakeLists.txt','idf_component_register(\n    SRCS ${srcs}',
+       'include("${CMAKE_CURRENT_LIST_DIR}/pod_lua.cmake")\nidf_component_register(\n    SRCS ${srcs}')
 models = [['muse','Muse','Predefinito',''], *json.loads((source.parent/'cloud/models.json').read_text())]
 models.append(['black-forest-labs/flux.2-klein-4b','FLUX.2 Klein 4B','Immagini',''])
 write(root / '../../main/pod_catalog.h', ''.join(

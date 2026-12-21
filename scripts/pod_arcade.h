@@ -789,12 +789,7 @@ static void apps_icon(lv_event_t *e)
 
 static void deck_init(void)
 {
-    lv_obj_t *launch = lv_obj_create(s_face);
-    lv_obj_remove_style_all(launch);
-    lv_obj_set_size(launch,66,66);
-    lv_obj_align(launch,LV_ALIGN_CENTER,149,139);
-    lv_obj_remove_flag(launch,LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_event_cb(launch,picker_open,LV_EVENT_SHORT_CLICKED,NULL);
+    picker_attach();
     lv_obj_set_style_bg_color(s_apps,lv_color_hex(0x070d1d),0);
     lv_obj_set_style_bg_opa(s_apps,LV_OPA_COVER,0);
     lv_obj_set_scrollbar_mode(s_apps,LV_SCROLLBAR_MODE_OFF);

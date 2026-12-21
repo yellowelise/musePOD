@@ -24,7 +24,15 @@ Choose the reply font size in **Display → Text size**. This setting applies wh
 
 ## Offline games
 
-From the watch face, **swipe left** to open **POD Arcade** and choose **Giochi** or **Strumenti**. Swipe left again for settings. The highlighted dot shows your position across four pages on the POD or five in the simulator, which also includes Status. In the simulator you can also press **Giochi e strumenti offline** or [open Arcade in the browser](http://127.0.0.1:8765/#arcade) with the local server running. The games run locally without Wi-Fi, an account or paid requests.
+On the physical POD with standalone firmware, **swipe left** from the watch face. Open **Store** to install games and tools from the [shared catalog](https://store-pod.pubblica.app/) over Wi-Fi. Open **Le mie app** to run installed apps offline or remove them. Swipe left again for settings. See the [Italian Lua guide](docs/app-lua.md) for updates and personal scripts.
+
+### Store in the simulator
+
+Open [Store and installed apps](http://localhost:8765/#apps) or swipe left on the watch face. The simulator uses the same illustrated catalog and Lua runtime as the firmware. Its library persists in `~/.local/state/musepod/simulator/.podstore` in Debian and is separate from the physical POD. The [USB console](http://localhost:8766/diretto) manages the device.
+
+### Classic Arcade
+
+[Open classic Arcade](http://127.0.0.1:8765/#arcade) to try the built-in games described below. Controls and artwork may differ in the Lua versions.
 
 Use the side arrows to browse **22 games**. The four dots under the title show your current page. **Menu** returns to the same page.
 
@@ -118,7 +126,7 @@ wsl -d Debian
 
 ```bash
 sudo apt update
-sudo apt install -y git build-essential cmake ninja-build python3 python3-venv python3-dbus python3-gi python3-pil
+sudo apt install -y git build-essential cmake ninja-build python3 python3-venv python3-dbus python3-gi python3-pil libssl-dev curl
 python3 -m venv ~/musepod/chat
 ~/musepod/chat/bin/python -m pip install -r scripts/linux-requirements.txt
 bash scripts/simulator.sh
@@ -151,7 +159,7 @@ In **Aspetto e animazioni**, choose a theme and adjust the avatar from 50% to 10
 
 For a new request on accounts with calling enabled, tap the logo on the physical POD and choose **Muse Live**. Hold **blue** to talk, release to listen and hold blue again to answer a spoken approval prompt during the same call. Wait for the outcome. **Yellow** ends the call and does not itself decline the request. Select **Muse** to return to voice notes. Live calling is experimental. The simulator and USB chat still require the phone app for approvals.
 
-**Muse Live playback.** Swipe left from the avatar on the physical POD and open **Strumenti → Voce**. Use the arrows to choose **Originale**, **Calda**, **Profonda**, **Chiara** or **Acuta**. **Ascolta** previews the effect offline using the SDK sample recording. The actual call may sound different. Tap **Salva** to use the setting on future calls, including after a restart. Choose **Originale** and save to bypass processing. The filter shifts the pitch of incoming speech on the board. It leaves the Muse speaker identity, microphone, voice notes and simulator unchanged.
+**Muse Live playback.** Swipe left from the avatar on the physical POD, install **Voce** from **Store** and select **Le mie app → Voce → Apri**. Use the arrows to choose **Originale**, **Calda**, **Profonda**, **Chiara** or **Acuta**. **Ascolta** previews the effect offline using the SDK sample recording. The actual call may sound different. Tap **Salva** to use the setting on future calls, including after a restart. Choose **Originale** and save to bypass processing. The filter shifts the pitch of incoming speech on the board. It leaves the Muse speaker identity, microphone, voice notes and simulator unchanged.
 
 ### Standalone TriviaPOD
 
@@ -177,7 +185,7 @@ Under **Modelli AI → Modifica e prova**, replace a category’s model, edit it
 
 Select **Immagini → FLUX.2 Klein 4B** and send a description from the console, simulator or USB chat. Each request generates a paid image. Tap the dial preview to return to the avatar. The physical board shows a confirmation. Open **Galleria** to view, download or delete up to 30 images per POD. The admin test discards its sample image.
 
-The physical voice button defaults to Muse at boot. To opt into paid voice notes, select an audio input model, refresh **AI / 2FA**, then open **POD Arcade → Strumenti → Voce → Cambia canale**. Check the destination and return to the avatar before holding the blue button. In the simulator enable the voice checkbox under **Il mio Muse**. The native board history reader still uses Muse.
+The physical voice button defaults to Muse at boot. To opt into paid voice notes, select an audio input model, refresh **AI / 2FA**, then select **Le mie app → Voce → Apri → Attiva note a pagamento**. Check the destination and return to the avatar before holding the blue button. In the simulator enable the voice checkbox under **Il mio Muse**. The native board history reader still uses Muse.
 
 Open **Consumi** to review monthly costs, set a threshold and recover recent requests. The threshold blocks further requests once reported costs reach it. The last call may exceed it and costs can be missing. After a disconnect, use **Recupera ultima risposta** in the simulator or **Recupera** in the console before resending.
 

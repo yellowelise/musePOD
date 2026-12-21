@@ -1,7 +1,7 @@
 """Embed the same 34 px provider badges into the two LVGL builds."""
 from pathlib import Path
 from PIL import Image
-from face import BOTTOM_X, BOTTOM_Y
+from face import BRAND_X, BRAND_Y, BRAND_SIZE
 
 providers = {
     'muse': 'muse', 'google/gemini': 'gemini', 'openai/': 'openai',
@@ -61,8 +61,8 @@ static void brand_update(void) {
     ui = ui.replace(anchor, anchor + f'''
     brand_view = lv_image_create(face);
     lv_obj_remove_flag(brand_view, LV_OBJ_FLAG_CLICKABLE);
-    lv_image_set_scale(brand_view, 180);
-    lv_obj_align(brand_view, LV_ALIGN_CENTER, {BOTTOM_X}, {BOTTOM_Y});
+    lv_image_set_scale(brand_view, {round(256 * BRAND_SIZE / 34)});
+    lv_obj_align(brand_view, LV_ALIGN_CENTER, {BRAND_X}, {BRAND_Y});
     brand_current = NULL;
     brand_update();''')
     return ui.replace('    muse_latest_reply_tick();', '    muse_latest_reply_tick();\n    brand_update();')

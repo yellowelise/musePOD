@@ -28,8 +28,10 @@ const assert=require('node:assert/strict')
           else if(command==='>pod.remove')key=false
           else if(command==='>pod.photo'){
             if(++photos===2)controller.enqueue(new TextEncoder().encode('@photo 0 /9gA\n@photo 3 gP/Z\n'))
+          }else if(command.startsWith('>pod.lua.')){
+            (window.uploads??=[]).push(command)
           }else if(!fail&&!['>pod.direct','>pod.test'].includes(command))throw Error('Unknown command')
-          const data={direct:true,key,status:fail?401:200,ok:!fail,models:6}
+          const data={direct:true,lua:1,key,status:fail?401:200,ok:!fail,models:6}
           if(command==='>pod.photo'&&photos===1)Object.assign(data,{ok:false,status:404})
           controller.enqueue(new TextEncoder().encode('@pod '+JSON.stringify(data)+'\n'))
         }})
@@ -54,6 +56,18 @@ const assert=require('node:assert/strict')
       assert(await p.isEnabled('#remove'))
     }
     p.on('dialog',d=>d.accept())
+    const [example]=await Promise.all([p.waitForEvent('download'),p.click('#example')])
+    const code=require('node:fs').readFileSync(await example.path())
+    await p.setInputFiles('#script',{name:'partita.lua',mimeType:'text/plain',buffer:code})
+    await p.click('#installLua')
+    await p.locator('#luaStatus').filter({hasText:'installata'}).waitFor()
+    await p.click('#restoreLua')
+    await p.locator('#luaStatus').filter({hasText:'ripristinata'}).waitFor()
+    const transfer=await p.evaluate(()=>window.uploads)
+    assert.equal(transfer.shift(),'>pod.lua.begin=1,'+code.length+','+require('node:zlib').crc32(code).toString(16))
+    assert.equal(transfer.pop(),'>pod.lua.reset=1')
+    assert.equal(transfer.pop(),'>pod.lua.save')
+    assert.equal(transfer.map(s=>s.split(',')[1]).join(''),code.toString('hex'))
     await p.click('#remove')
     await p.locator('#status').filter({hasText:'rimossa'}).waitFor()
     assert(await p.isDisabled('#remove'))

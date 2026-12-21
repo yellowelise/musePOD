@@ -8,6 +8,8 @@ import tempfile, signal
 state = tempfile.TemporaryDirectory()
 (Path(state.name)/'musepod').symlink_to(Path.home()/'musepod')
 os.environ['HOME']=state.name
+os.environ['MUSEPOD_STORE_FIXTURE']=str(root/'.tools/shop/v1')
+os.environ['MUSEPOD_SIM_STATE']=str(Path(state.name)/'simulator')
 signal.signal(signal.SIGTERM,lambda *_:sys.exit(0))
 from live import live
 import avatar

@@ -24,6 +24,7 @@ extern void pod_reply_show(const char *text);
 #include "muse_wifi.h"
 #include "pod_models.h"
 #include "pod_tone_api.h"
+#include "pod_lua.h"
 
 #define ROUTER "https://openrouter.ai/api/v1/"
 #define STORAGE "pod_direct"
@@ -98,6 +99,7 @@ static bool set_value(const char *field,const char *value)
 
 void pod_cloud_forget(void)
 {
+    pod_lua_forget();
     ++generation;
     archive_forget();
     pod_reply_show(NULL);
@@ -493,7 +495,7 @@ static void infer(job_t *job,const char *key)
 
 static void usb_result(bool ok,int status)
 {
-    printf("@pod {\"direct\":true,\"ok\":%s,\"status\":%d,\"key\":%s,\"models\":%d,\"tone\":%d}\n",
+    printf("@pod {\"direct\":true,\"lua\":1,\"ok\":%s,\"status\":%d,\"key\":%s,\"models\":%d,\"tone\":%d}\n",
            ok?"true":"false",status,configured?"true":"false",COUNT-1,pod_tone_get());
     fflush(stdout);
 }
@@ -618,6 +620,10 @@ bool pod_cloud_wired(const char *line)
     if(strncmp(line,"pod.",4))return false;
     if(!pod_models_sync()){usb_result(false,409);return true;}
     if(!strcmp(line,"pod.direct"))usb_result(true,200);
+    else if(!strncmp(line,"pod.lua.",8)){
+        int rc=(busy || muse_voice_in_call() || muse_passcode_ui_locked_face())?409:pod_lua_usb(line+8);
+        usb_result(rc==200,rc);
+    }
     else if(!strcmp(line,"pod.photo")){
         uint32_t id=displayed_photo;
         if(!id || muse_state_asleep() || muse_passcode_ui_locked_face())usb_result(false,404);

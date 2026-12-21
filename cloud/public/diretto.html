@@ -15,7 +15,7 @@
 <h1>OpenRouter<br>diretto</h1>
 <p>Configura il POD via USB una volta. Poi ti basta il Wi-Fi, anche con il PC spento.</p>
 <h2>Come si usa</h2>
-<p>Per regolare il timbro di Muse Live scorri a sinistra dall’avatar e apri <strong>Strumenti → Voce</strong>. Scegli un profilo, premi <strong>Ascolta</strong> per una prova offline e poi <strong>Salva</strong>. Il filtro agisce sull’altoparlante durante le chiamate. Per disattivarlo salva <strong>Originale</strong>.</p>
+<p>Per regolare il timbro installa <strong>Voce</strong> dallo Store e aprila da <strong>Le mie app</strong>. Scegli un profilo, premi <strong>Ascolta</strong> e poi <strong>Salva</strong>. Il filtro agisce sull’altoparlante durante le chiamate Muse Live. Per disattivarlo salva <strong>Originale</strong>.</p>
 <p>Per le conferme a voce seleziona <strong>Muse Live</strong> prima della richiesta. Tieni premuto il blu per parlare, rilascialo e rispondi nello stesso modo quando Muse chiede conferma. Il giallo chiude la chiamata. Se la richiesta è nata da una nota vocale o da un messaggio, accetta o rifiuta nell’app Muse sul telefono.</p>
 <p>Tocca il logo sul quadrante, scegli un modello e tieni premuto il tasto blu per parlare. Torna a Muse dallo stesso menu.</p>
 <p>Gemini riceve la voce direttamente. Per gli altri modelli il POD invia prima l’audio a Whisper su OpenRouter. La trascrizione e la risposta vengono addebitate separatamente.</p>
@@ -37,5 +37,22 @@
 <div><button id="test">Verifica connessione</button><button id="remove">Rimuovi chiave</button></div>
 </fieldset>
 <p class="fine">La verifica non genera risposte a pagamento. Se la chiave viene rifiutata, il POD conserva quella precedente.</p>
+</section>
+<section class="card apps">
+<small>APP E GIOCHI</small>
+<h2>Store e app personali</h2>
+<p id="simApps" hidden><a href="http://localhost:8765/#apps" target="_blank" rel="noopener noreferrer">Apri Store e Le mie app nel simulatore ↗</a></p>
+<p>Scorri a sinistra sul POD e apri <strong>Store</strong> per scaricare app e giochi via Wi-Fi. Apri <strong>Le mie app</strong> per usarli offline o rimuoverli. <a href="https://store-pod.pubblica.app/" target="_blank" rel="noopener noreferrer">Sfoglia il catalogo</a></p>
+<p>Vuoi aggiungere un tuo script? Chiudi il menu delle app sul POD e scegli una posizione personale. Lo script resterà sul tuo dispositivo.</p>
+<p>Il POD verifica lo script prima di sostituire l’app. Conserva una copia del file precedente per poterlo reinstallare via USB.</p>
+<fieldset id="lua" disabled>
+<label for="slot">Posizione personale</label>
+<select id="slot"><option value="1">App USB 1</option><option value="2">App USB 2</option><option value="3">App USB 3</option></select>
+<label for="script">File .lua · massimo 4 KiB</label>
+<input type="file" id="script" accept=".lua">
+<div><button id="installLua">Installa app</button><button id="restoreLua">Rimuovi script</button></div>
+</fieldset>
+<p class="fine" role="status" id="luaStatus">Collega il POD con supporto Lua per gestire le app.</p>
+<button id="example">Scarica esempio .lua</button>
 </section>
 </main></body></html>

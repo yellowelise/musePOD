@@ -17,7 +17,7 @@ app = Path(sys.argv[1]).read_bytes()
 # mbedTLS includes the BEGIN/END strings themselves for the PEM parser.
 if re.search(rb'mgst_[A-Za-z0-9_-]{43}|-----BEGIN [A-Z ]*PRIVATE KEY-----\s+[a-zA-Z0-9+/=\r\n]{64}', app):
     raise SystemExit('Controlla le credenziali')
-if b'pod.pubblica.app' in app or b':8768/api/' in app or b'localhost:' in app:
+if b'pod.pubblica.app' in app.replace(b'https://store-pod.pubblica.app/v1/',b'') or b':8768/api/' in app or b'localhost:' in app:
     raise SystemExit('Endpoint non locale')
 PY
 grep -aq 'https://openrouter.ai/api/v1/chat/completions' "$build/muse-gadget.bin"

@@ -5,6 +5,8 @@ from pathlib import Path
 # The two upper keys sit at ±44° from twelve o'clock, the red key at -133°.
 TOP_X, TOP_Y = 139, -144
 BOTTOM_X, BOTTOM_Y = 157, 146
+# Keep the badge inside the ring while leaving space for the last reply rows.
+BRAND_X, BRAND_Y, BRAND_SIZE = 146, 144, 30
 
 
 def replace_once(source, old, new):
@@ -87,13 +89,16 @@ def face_layout(ui, component):
     if (l->lines > (int)(sizeof l->row_width / sizeof l->row_width[0]))
         l->lines = sizeof l->row_width / sizeof l->row_width[0];
     l->h = l->lines * pitch - gap;
-    const int button = 12 + 5; /* icon half-width plus clearance */
+    const int button = 12 + 5; /* power icon half-width plus clearance */
+    const int badge = {BRAND_SIZE // 2} + 5;
     for (int i = 0; i < l->lines; ++i) {{
         int y0 = top + i * pitch, y1 = y0 + pitch - gap;
         int dy = abs(y0) > abs(y1) ? abs(y0) : abs(y1);
         int half = (int)sqrtf((float)(radius * radius - dy * dy)) - 1;
         if (y1 >= {BOTTOM_Y} - button && y0 <= {BOTTOM_Y} + button && half > {BOTTOM_X} - button)
             half = {BOTTOM_X} - button;
+        if (y1 >= {BRAND_Y} - badge && y0 <= {BRAND_Y} + badge && half > {BRAND_X} - badge)
+            half = {BRAND_X} - badge;
         l->row_width[i] = 2 * half;
     }}
 }}

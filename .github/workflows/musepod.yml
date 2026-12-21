@@ -23,7 +23,7 @@ jobs:
       - name: Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build python3-venv python3-dbus python3-gi python3-pil libsdl2-dev
+          sudo apt-get install -y cmake ninja-build python3-venv python3-dbus python3-gi python3-pil libsdl2-dev libssl-dev curl
           /usr/bin/python3 -m venv ~/musepod/chat
           ~/musepod/chat/bin/python -m pip install -r scripts/linux-requirements.txt
           npm install --prefix .tools playwright-core@1.66.0
@@ -39,6 +39,9 @@ jobs:
           export PATH="/usr/bin:$PATH"
           bash scripts/simulator.sh
           python3 scripts/prepare_firmware.py
+          python3 scripts/test-lua.py
+          python3 store/build.py
+          python3 store/test.py
           CJSON_SOURCE_DIR="$PWD/.tools/cjson" python3 scripts/test-pod-history.py
           python3 scripts/check-avatar.py
           python3 scripts/check-bluez.py
@@ -49,6 +52,6 @@ jobs:
           pid=$!
           trap 'kill "$pid" || true' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ >/dev/null
-          for name in test-adventure test-arcade test-round test-recovery test-cloud test-models test-usb test-pair live-test test-motion test-provider-avatar test-dial test-history test-rotation; do
+          for name in test-sim-store test-selector test-adventure test-arcade test-round test-recovery test-cloud test-models test-usb test-pair live-test test-motion test-provider-avatar test-dial test-history test-rotation; do
             node "scripts/$name.cjs"
           done

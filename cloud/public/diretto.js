@@ -1,5 +1,67 @@
 const el=id=>document.getElementById(id)
+if(location.origin==='http://localhost:8766')el('simApps').hidden=false
+function luaMessage(text,error=false){
+  el('luaStatus').textContent=text
+  el('luaStatus').dataset.error=String(error)
+}
+async function luaRequest(command){
+  const res=await request('pod.lua.'+command)
+  if(res.ok&&res.lua===1)return true
+  const reason={
+    400:'File o sintassi Lua non validi.',
+    409:'Esci da App Lua e sblocca il POD. Attendi la fine delle operazioni in corso.',
+    422:'Script non eseguibile. Controlla i valori restituiti e i limiti di esecuzione.',
+    503:'Memoria insufficiente. Riprova tra poco.',
+    507:'Spazio insufficiente per salvare lo script.'
+  }
+  luaMessage(reason[res.status]||'Operazione non confermata dal POD.',true)
+  return false
+}
+action('installLua',async()=>{
+  const file=el('script').files[0],slot=el('slot').value
+  if(!file||!file.name.toLowerCase().endsWith('.lua')||!file.size||file.size>4096)
+    return luaMessage('Scegli un file .lua da 1 a 4096 byte.',true)
+  if(!confirm('Sostituire lo script nella posizione '+slot+'? Conserva sul PC una copia del tuo eventuale script precedente.'))return
+  const bytes=new Uint8Array(await file.arrayBuffer())
+  let crc=-1
+  for(const b of bytes){
+    crc^=b
+    for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)
+  }
+  if(!await luaRequest('begin='+slot+','+bytes.length+','+((~crc)>>>0).toString(16)))return
+  for(let i=0;i<bytes.length;i+=96){
+    luaMessage('Trasferimento via USB · '+Math.round(100*i/bytes.length)+'%')
+    const hex=Array.from(bytes.subarray(i,i+96),b=>b.toString(16).padStart(2,'0')).join('')
+    if(!await luaRequest('part='+i+','+hex))return
+  }
+  if(await luaRequest('save')){
+    el('script').value=''
+    luaMessage('App installata nella posizione '+slot+'. Apri Le mie app sul POD.')
+  }
+})
+action('restoreLua',async()=>{
+  const slot=el('slot').value
+  if(confirm('Rimuovere lo script personale dalla posizione '+slot+'?')&&await luaRequest('reset='+slot))
+    luaMessage('Posizione USB '+slot+' ripristinata.')
+})
+el('example').onclick=()=>{
+  const code=[
+    '-- Punteggio per due giocatori',
+    'local a, b = 0, 0',
+    'return function(event, ms)',
+    '  if event == 1 then a = a + 1 end',
+    '  if event == 2 then b = b + 1 end',
+    '  return "Partita", a .. " - " .. b, "Tocca chi ha segnato", "Blu", "Rossi", 100 * a // (a + b + 1)',
+    'end',''
+  ].join('\n')
+  const link=document.createElement('a')
+  link.download='partita.lua'
+  link.href=URL.createObjectURL(new Blob([code],{type:'text/plain'}))
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
 let port,reader,writer,buffer='',pending=false,hasKey=false
+let luaReady=false
 function message(text,error=false){
   el('status').textContent=text
   el('status').dataset.error=String(error)
@@ -10,8 +72,11 @@ function controls(){
   el('settings').disabled=pending||!port
   el('photo').disabled=pending||!port
   el('remove').disabled=!hasKey
+  el('lua').disabled=pending||!port||!luaReady
 }
 async function close(){
+  luaReady=false
+  luaMessage('Collega il POD con supporto Lua per gestire le app.')
   el('key').value=''
   await reader?.cancel().catch(()=>{})
   reader?.releaseLock()
@@ -93,6 +158,8 @@ action('connect',async()=>{
   writer=port.writable.getWriter()
   const data=await request('pod.direct',10000)
   if(!data.ok)throw Error()
+  luaReady=data.lua===1
+  luaMessage(luaReady?'Pronto per le app offline.':'Il firmware collegato non supporta le app Lua.')
   message('POD collegato · '+data.models+' modelli · '+(hasKey?'chiave salvata':'chiave assente'))
 })
 action('save',async()=>{

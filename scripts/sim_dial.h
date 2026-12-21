@@ -1,7 +1,13 @@
 /* Browser input for the headless simulator. SDL remains the renderer. */
 static lv_point_t stream_point;
 static bool stream_down;
-int pod_offline_page(void) { return deck.page; }
+int pod_offline_page(void) {
+#ifdef POD_SIM_STORE
+    return deck.page ? (int)deck.page : lv_tileview_get_tile_active(s_tv)==s_apps ? 7 : 0;
+#else
+    return deck.page;
+#endif
+}
 
 /* The browser owns the console session. Send one request per tap and load
  * only display fields from the authenticated list returned to that view. */
@@ -61,6 +67,15 @@ pod_result_t pod_models_poll(pod_models_t **out)
     return incoming_state;
 }
 
+#ifdef POD_SIM_STORE
+void pod_store_tilt(int x,int y);
+void pod_tilt(int x,int y){pod_store_tilt(x,y);}
+void pod_arcade(bool open)
+{
+    if(deck.page)shop_exit();
+    lv_tileview_set_tile(s_tv,open?s_apps:s_face,LV_ANIM_OFF);
+}
+#else
 // Use the same screen axes, dead zone and movement code as the real IMU.
 void pod_tilt(int x, int y)
 {
@@ -83,6 +98,7 @@ void pod_arcade(bool open)
     deck.direct_tools=false;
     deck_go(open ? DECK_MENU : DECK_CLOSED);
 }
+#endif
 
 int pod_output_volume(void)
 {
@@ -104,3 +120,8 @@ void pod_pointer(int x, int y, bool down)
     stream_down = down;
     lv_indev_read(s_indev);
 }
+#ifdef POD_SIM_STORE
+void pod_sim_note(int note){
+    if(!model_event[0])snprintf(model_event,sizeof model_event,"~note%d",note);
+}
+#endif
