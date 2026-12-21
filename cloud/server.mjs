@@ -5,6 +5,7 @@ import {createHash,randomBytes,randomInt,createCipheriv,createDecipheriv,scrypt,
 import {promisify} from 'node:util'
 import {pathToFileURL} from 'node:url'
 import {catalogEntries,imageRequest,probe,raster,textRequest} from './ai.mjs'
+import {ledger,audioPrompt} from './ledger.mjs'
 
 const seeds=JSON.parse(readFileSync(new URL('./models.json',import.meta.url)))
 const str=(v,max=200)=>typeof v==='string' && v.length<=max ? v.trim() : ''
@@ -67,7 +68,14 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
     run("INSERT INTO models(id,router,name,category,prompt,kind) VALUES(?,?,'FLUX.2 Klein 4B','Immagini','','image')",flux,flux)
     db.exec('CREATE TABLE images(id TEXT PRIMARY KEY,mac TEXT REFERENCES pods(mac),model TEXT,ts INTEGER,prompt TEXT,mime TEXT,payload TEXT); CREATE INDEX gallery ON images(mac,ts)')
   })
-  const sessions=new Map(),pending=new Map(),rates=new Map(),busy=new Set()
+  if(!all('PRAGMA table_info(models)').some(c=>c.name==='audio'))transaction(()=>{
+    db.exec("ALTER TABLE models ADD COLUMN audio INTEGER DEFAULT 0; UPDATE models SET audio=1 WHERE router='google/gemini-2.5-flash-lite' AND kind='text'")
+  })
+  const usage=ledger({db,run,one,all,check,now,open})
+  const sessions=new Map(),pending=new Map(),rates=new Map(),busy=new Map()
+  function requireIdleModel(id){
+    check(![...busy.values()].includes(id),409,'Modello in uso. Attendi la fine della risposta e riprova.')
+  }
   const gc=setInterval(()=>{
     for(const map of [sessions,pending,rates])for(const [k,v] of map)if(v.until<=now())map.delete(k)
   },30000).unref()
@@ -82,9 +90,11 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
   }
   const system=()=>one("SELECT value FROM settings WHERE id='system'")?.value
   const device=mac=>one('SELECT p.*,u.admin,u.private AS personal,u.pass FROM pods p JOIN users u ON u.id=p.uid WHERE mac=?',mac)
-  const enabled=()=>all('SELECT id,router,name,category,kind,effort FROM models WHERE enabled=1 ORDER BY rowid')
+  const enabled=()=>all('SELECT id,router,name,category,kind,effort,audio FROM models WHERE enabled=1 ORDER BY rowid')
+  const keySource=d=>d.private?'pod':d.personal?'user':d.shared&&system()?'system':'none'
   const details=d=>({mac:d.mac,label:d.label,kind:d.kind,model:d.model,active:!!d.active,shared:!!d.shared,
-    source:d.private?'pod':d.personal?'user':d.shared&&system()?'system':'none',
+    source:keySource(d),...usage.balance(d.mac),
+    audio:!!one('SELECT audio FROM models WHERE enabled=1 AND id=?',d.model)?.audio,
     hasPod:!!d.private,hasUser:!!d.personal,models:enabled()})
   async function router(path,opts={}){
     try{
@@ -114,14 +124,15 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
     return catalogues.get(kind).entries
   }
   function sender(d,kind){
-    const source=details(d).source
+    const source=keySource(d)
     check(source!=='none',409,'Configura una chiave OpenRouter.')
     const secret=d.private?open('pod'+d.mac,d.private):d.personal?open('user'+d.uid,d.personal):open('system',system())
-    return body=>{
-      limit('chat'+d.mac,12)
-      if(source==='system'){limit('pool',60);limit('shared'+d.mac,100,86400000)}
-      if(kind==='image')limit('image'+d.mac,3)
-      return router(kind==='image'?'images':'chat/completions',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify(body)})
+    return async (body,request)=>{
+      usage.authorize(d.mac,source,kind)
+      if(request)usage.begin(d.mac,request,d.model)
+      const result=await router(kind==='image'?'images':'chat/completions',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify(body)})
+      usage.record(d.mac,body.model,source,result)
+      return result
     }
   }
   const fields='mac,uid,label,kind,active,shared,model,seen,calls,token IS NOT NULL AS paired'
@@ -169,7 +180,7 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
         const c=pending.get(mac)
         return {...details(d),otp:c&&c.token===d.token&&c.until>now()?{code:c.code,seconds:Math.ceil((c.until-now())/1000)}:null}
       }
-      check(['chat','choose','history','image'].includes(route),403)
+      check(['chat','voice','recover','choose','history','image'].includes(route),403)
     }else{
       check(session&&session.until>now(),401,'Accesso richiesto.')
       d=device(session.mac)
@@ -197,15 +208,51 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
     }
     if(route==='choose'){
       check(b.model==='muse'||enabled().some(m=>m.id===b.model),403,'Modello disabilitato.')
+      check(b.model===d.model||!busy.has(d.mac),409,'Risposta in corso. Attendi prima di cambiare modello.')
       run('UPDATE pods SET model=? WHERE mac=?',b.model,d.mac)
       return {model:b.model}
     }
-    if(route==='history'){
-      const rows=all('SELECT id,question,answer,ts FROM turns WHERE mac=? AND model=? ORDER BY id DESC LIMIT 10',d.mac,d.model).reverse()
-      return {messages:rows.flatMap(r=>['user','assistant'].map((role,i)=>({seq:2*r.id+i,role,text:open(d.mac+d.model,i?r.answer:r.question),at:r.ts})))}
+    if(route==='usage')return {...usage.report(d.mac),jobs:usage.recent(d.mac)}
+    if(route==='budget')return usage.budget(d.mac,b.budget)
+    if(route==='archives'){
+      const chats=all('SELECT model,count(*) pairs,max(ts) ts FROM turns WHERE mac=? GROUP BY model ORDER BY ts DESC',d.mac)
+      return {chats}
+    }
+    if(route==='erase'){
+      check(str(b.model,224)&&busy.get(d.mac)!==b.model,409)
+      run('DELETE FROM turns WHERE mac=? AND model=?',d.mac,b.model)
+      return {ok:true}
+    }
+    let request
+    if(['chat','voice','recover'].includes(route)){
+      request=b.requestId??req.headers['x-pod-request']??(route==='chat'?random(18):'')
+      check(typeof request==='string'&&/^[a-zA-Z0-9_-]{16,80}$/.test(request))
+      const prior=usage.lookup(d.mac,request)
+      if(route==='recover'){check(prior,404,'Nessuna richiesta registrata.');return {...prior,balance:usage.balance(d.mac)}}
+      if(prior){
+        check(prior.model===b.model,409,'ID già usato per un altro modello.')
+        return {...prior,balance:usage.balance(d.mac)}
+      }
+    }
+    // Older readers omit the model. Destructive requests must always identify it.
+    if(route==='voice'||route==='chat'||route==='clear'||(route==='history'&&b.model!==undefined)){
+      check(b.model===d.model,409,'Il modello è cambiato. Aggiorna il POD.')
+    }
+    if(route==='history'||route==='archive'){
+      const model=route==='archive'?str(b.model,224):d.model
+      const before=b.before??Number.MAX_SAFE_INTEGER
+      check(model&&Number.isSafeInteger(before)&&before>0)
+      const combined=route==='history'&&b.all===true
+      const rows=combined
+        ?all('SELECT id,model,question,answer,ts FROM turns WHERE mac=? AND id<? ORDER BY id DESC LIMIT 11',d.mac,before)
+        :all('SELECT id,model,question,answer,ts FROM turns WHERE mac=? AND model=? AND id<? ORDER BY id DESC LIMIT 11',d.mac,model,before)
+      const cursor=rows.length>10?rows[9].id:null
+      return {before:cursor,messages:rows.slice(0,10).reverse().flatMap(r=>['user','assistant'].map((role,i)=>({
+        seq:2*r.id+i,role,text:open(d.mac+r.model,i?r.answer:r.question),at:r.ts,...(combined?{model:r.model}:{})
+      })))}
     }
     if(route==='clear'){
-      check(!busy.has(d.mac),409)
+      check(!busy.has(d.mac),409,'Risposta in corso. Attendi prima di cancellare la cronologia.')
       run('DELETE FROM turns WHERE mac=? AND model=?',d.mac,d.model)
       return {ok:true}
     }
@@ -222,12 +269,14 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
       check(run('DELETE FROM images WHERE mac=? AND id=?',d.mac,str(b.id)).changes,404)
       return {ok:true}
     }
-    if(route==='chat'){
-      check(b.model===d.model,409,'Il modello è cambiato. Aggiorna il POD.')
+    if(route==='chat'||route==='voice'){
+      const voice=route==='voice'
+      check(!voice||d.model!=='muse',409,'Seleziona un modello audio.')
       if(d.model==='muse')return {local:true,model:'muse'}
       const model=one('SELECT * FROM models WHERE id=? AND enabled=1',d.model)
       check(model,403,'Modello non disponibile.')
-      const input=str(b.text,6000)
+      check(!voice||model.audio&&model.kind==='text',409,'Il modello non supporta la voce.')
+      const input=voice?'Nota vocale':str(b.text,6000)
       check(input);check(!busy.has(d.mac),409,'Risposta in corso.')
       const generate=sender(d,model.kind)
       const imageMode=model.kind==='image'
@@ -237,23 +286,27 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
       if(!imageMode)for(const r of all('SELECT question,answer FROM turns WHERE mac=? AND model=? ORDER BY id DESC LIMIT 4',d.mac,d.model).reverse()){
         messages.push({role:'user',content:open(conversation,r.question)},{role:'assistant',content:open(conversation,r.answer)})
       }
-      messages.push({role:'user',content:input})
-      busy.add(d.mac)
+      messages.push({role:'user',content:voice?audioPrompt(b.pcm):input})
+      busy.set(d.mac,d.model)
       try{
-        const result=await generate(imageMode?imageRequest(model,input):textRequest(model,messages))
+        const result=await generate(imageMode?imageRequest(model,input):textRequest(model,messages),request)
         const image=imageMode&&raster(result),imageId=imageMode?random(16):undefined
         check(!imageMode||image,502,'Immagine assente, non valida o superiore a 6 MiB.')
-        const reply=imageMode?'Immagine salvata nella galleria su pod.pubblica.app':str(result.choices?.[0]?.message?.content,24000)
+        const reply=imageMode?'Immagine salvata in Galleria nella console POD.':str(result.choices?.[0]?.message?.content,24000)
         check(reply,502,'Risposta vuota. Riprova con un altro modello.')
         const current=device(d.mac)
         check(current.active&&current.model===model.id&&current.token===d.token,409,'Configurazione modificata.')
         transaction(()=>{
           if(image)run('INSERT INTO images VALUES(?,?,?,?,?,?,?)',imageId,d.mac,model.router,now(),seal('caption'+d.mac+imageId,input),image.mime,seal('image'+d.mac+imageId,image.data))
-          run('INSERT INTO turns(mac,model,question,answer,ts) VALUES(?,?,?,?,?)',d.mac,d.model,seal(conversation,input),seal(conversation,reply),now())
+          const turn=run('INSERT INTO turns(mac,model,question,answer,ts) VALUES(?,?,?,?,?)',d.mac,d.model,seal(conversation,input),seal(conversation,reply),now())
+          usage.finish(d.mac,request,turn.lastInsertRowid,imageId)
           run('DELETE FROM turns WHERE mac=? AND model=? AND id NOT IN (SELECT id FROM turns WHERE mac=? AND model=? ORDER BY id DESC LIMIT 50)',d.mac,d.model,d.mac,d.model)
           run('UPDATE pods SET calls=calls+1 WHERE mac=?',d.mac)
         })
-        return {reply,model:d.model,imageId}
+        return {reply,model:d.model,imageId,requestId:request,status:'done',balance:usage.balance(d.mac)}
+      }catch(e){
+        usage.fail(d.mac,request)
+        throw e
       }finally{busy.delete(d.mac)}
     }
     if(route==='add'){
@@ -274,9 +327,11 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
     if(route==='admin')return {pods:all('SELECT '+fields+' FROM pods ORDER BY rowid'),models:all('SELECT * FROM models ORDER BY rowid'),system:!!system()}
     if(route==='catalog')return {models:await catalog(b.kind??'text')}
     if(route==='model'&&b.enabled===false){
+      const id=str(b.id)
+      requireIdleModel(id)
       transaction(()=>{
-        check(run('UPDATE models SET enabled=0 WHERE id=?',str(b.id)).changes,404)
-        run("UPDATE pods SET model='muse' WHERE model=?",b.id)
+        check(run('UPDATE models SET enabled=0 WHERE id=?',id).changes,404)
+        run("UPDATE pods SET model='muse' WHERE model=?",id)
       })
       return {ok:true}
     }
@@ -292,11 +347,13 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
       // Reusing a provider in another category must never reuse its conversation.
       const taken=one('SELECT id FROM models WHERE id=?',m.id)||one('SELECT id FROM turns WHERE model=? LIMIT 1',m.id)
       const id=old?.router===m.id?old.id:taken?m.id+'~'+random(6):m.id
+      if(old&&id!==old.id)requireIdleModel(old.id)
       transaction(()=>{
         if(old){
           run('UPDATE models SET id=?,router=?,name=?,category=?,prompt=?,effort=?,enabled=1 WHERE id=?',id,m.id,m.name,category,prompt,effort,old.id)
           run('UPDATE pods SET model=? WHERE model=?',id,old.id)
         }else run('INSERT INTO models(id,router,name,category,prompt,kind,effort) VALUES(?,?,?,?,?,?,?)',id,m.id,m.name,category,prompt,kind,effort)
+        run('UPDATE models SET audio=? WHERE id=?',Number(!!m.audio),id)
       })
       return {ok:true}
     }
@@ -332,11 +389,15 @@ export function createApp(cfg,dbfile='/data/pod.sqlite',remote=fetch){
       }
       check(req.method==='POST'&&/^\/api\/[a-z]+$/.test(req.url),404)
       check(!req.headers.origin||req.headers.origin===origin,403)
-      check(req.headers['content-type']?.split(';')[0]==='application/json'&&req.headers['x-pod']==='1',403)
+      const voice=req.url==='/api/voice'
+      check(req.headers['content-type']?.split(';')[0]===(voice?'application/octet-stream':'application/json')&&req.headers['x-pod']==='1',403)
       const parts=[];let n=0
-      for await(const part of req){n+=part.length;check(n<=32768,413);parts.push(part)}
+      for await(const part of req){n+=part.length;check(n<=(voice?960000:32768),413);parts.push(part)}
       let b
-      try{b=JSON.parse(Buffer.concat(parts))}catch{check(false)}
+      if(voice){
+        check(n>=8000&&n%2===0)
+        b={mac:req.headers['x-pod-mac'],model:req.headers['x-pod-model'],pcm:Buffer.concat(parts)}
+      }else try{b=JSON.parse(Buffer.concat(parts))}catch{check(false)}
       check(b&&Object.getPrototypeOf(b)===Object.prototype)
       send(200,await api(req.url.slice(5),b,req,res))
     }catch(e){send(e.status||500,{error:e.status?e.message:'Errore interno.'})}

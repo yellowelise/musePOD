@@ -3,6 +3,11 @@ from brands import with_brands
 from dial import with_dial
 from face import BOTTOM_X, BOTTOM_Y, TOP_X, TOP_Y, compact_home, face_layout
 src = Path.home() / 'musepod/sdk/esp32/simulator/src'
+lv_conf = src.parent / 'lv_conf.h'
+lv_data = lv_conf.read_text()
+if '#define LV_FONT_MONTSERRAT_36 1' not in lv_data:
+    lv_conf.write_text(lv_data.replace('#define LV_FONT_MONTSERRAT_28 1',
+                                       '#define LV_FONT_MONTSERRAT_28 1\n#define LV_FONT_MONTSERRAT_36 1'))
 main = src/'main.c'
 data = main.read_text()
 if 'bridge.h' not in data:
@@ -13,6 +18,7 @@ if "pod_init()" not in data:
 main.write_text(data)
 (src/'bridge.h').write_bytes(Path('scripts/bridge.h').read_bytes())
 (src/'sim_history.h').write_bytes(Path('scripts/sim_history.h').read_bytes())
+(src/'pod_history_page.h').write_bytes(Path('scripts/pod_history_page.h').read_bytes())
 (src/'pod_history.c').write_text('#define POD_SIMULATOR 1\n' + Path('scripts/pod_history.c').read_text())
 board = src/'sim_board.c'
 data = board.read_text().replace('M5Stack StopWatch Simulator','M5Stack TriviaPOD Simulator')
@@ -36,8 +42,8 @@ board.write_text(data)
 # Keep the production ESP32 UI source untouched.
 component = src.parents[1]/'components/muse'
 (src/'pod_home.c').write_text(compact_home((component/'muse_home.c').read_text()))
-ui = face_layout((component/'muse_ui.c').read_text())
-# Status, history, face and settings. Only the desktop profile has Status.
+ui = face_layout((component/'muse_ui.c').read_text(), component)
+# Status, history, face, apps and settings. Only the desktop profile has Status.
 ui = ui.replace('CONFIG_MUSE_LATEST_REPLY', '1').replace('"latest_reply"', '"history"')
 ui = ui.replace('s_status = lv_tileview_add_tile(s_tv, 1, 0, LV_DIR_HOR);',
                 's_status = lv_tileview_add_tile(s_tv, 0, 0, LV_DIR_RIGHT);')
@@ -53,8 +59,10 @@ ui = ui.replace(anchor, '''    if (s_face_bg) {
         int edge = l ? l->px : s_w;
         if (l && edge > 2 * (l->top - l->y - 4)) edge = 2 * (l->top - l->y - 4);
         lv_image_set_scale(s_face_bg, edge > 0 ? 256 * edge / s_w : 1);
-        lv_obj_align(s_face_bg, LV_ALIGN_CENTER, 0, l ? l->y : 0);
+        lv_obj_align(s_face_bg, LV_ALIGN_CENTER, 0, l ? l->y : 14);
     }''')
+ui = ui.replace('lv_obj_align(s_face_bg, LV_ALIGN_CENTER, 0, 0);',
+                'lv_obj_align(s_face_bg, LV_ALIGN_CENTER, 0, 14);')
 ui = with_dial(with_brands(ui, src, simulator=True), src)
 # SDL routes mouse events only to its own unwrapped callback. The browser
 # instead feeds LVGL directly so a drag can continue across streamed frames.

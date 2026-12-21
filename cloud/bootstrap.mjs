@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {password} from './server.mjs'
 // Run once on a trusted workstation. Use an empty, private directory outside the repository.
 const [, ,dir,origin]=process.argv
-if(!dir||new URL(origin).protocol!=='https:'||new URL(origin).origin!==origin)throw Error('Use a private directory and HTTPS origin')
+if(!dir||(origin!=='http://localhost:8766' && new URL(origin).protocol!=='https:')||new URL(origin).origin!==origin)throw Error('Use a private directory and HTTPS origin')
 mkdirSync(dir,{mode:0o700,recursive:true})
 const secret=n=>randomBytes(n).toString('base64url')
 const token=secret(32),pass=secret(21),mac='02'+randomBytes(5).toString('hex').toUpperCase()

@@ -130,6 +130,8 @@ class Muse:
                 turn=self.turn
                 watching=self.presence.link is link and self.presence.connected
                 return dict(state='online',note='Muse connesso',watching=watching,
+                            approval=bool((turn and turn.link is link and turn.approval) or
+                                          (watching and self.presence.approval)),
                             activity=self.presence.pose if watching else 'idle',
                             turn=turn.pose if turn and turn.link is link else None)
             return dict(state='connecting',note='Connessione a Muse in corso…')
@@ -182,6 +184,8 @@ class Muse:
             result=await self.service._send_and_wait(turn,send,sid,90)
         finally:
             if self.turn is turn: self.turn=None
+        if turn.approval:
+            return dict(reply=result.get('reply',''),approval=True)
         if result.get('reply'): return dict(reply=result['reply'])
         return dict(error='Nessuna risposta testuale. Controlla la conversazione nell’app Muse.' if result.get('ok') else 'Invio non confermato da Muse.')
     async def profile(self,options):

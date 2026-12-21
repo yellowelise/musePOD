@@ -30,9 +30,15 @@ const assert=require('node:assert')
  }
  await p.click('#screen')
  await p.click('#pwr')
- await p.waitForTimeout(180)
- assert.equal(await p.locator('#screen').evaluate(e=>e.style.opacity),'0')
+ await p.waitForFunction(()=>document.querySelector('#screen').style.opacity==='0')
+ // Let the sleep command finish, then check that the idle display stops streaming.
+ await p.waitForTimeout(200)
+ const sleeping=frames
+ await p.waitForTimeout(550)
+ assert.equal(frames,sleeping,'Standby should not continuously fetch frames')
  await p.click('#pwr')
+ await p.waitForFunction(()=>document.querySelector('#screen').style.opacity==='1')
+ assert(frames>sleeping)
  await p.click('#btnA')
  await p.check('#usb')
  await p.setViewportSize({width:390,height:844})

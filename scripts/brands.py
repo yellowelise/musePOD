@@ -35,8 +35,8 @@ static const lv_image_dsc_t *brand_current;
 '''
     if simulator:
         source += '''
-static char brand_id[96]="muse";
-void pod_brand_set(const char *id) { snprintf(brand_id,sizeof brand_id,"%.95s",id); }
+static char brand_id[224]="muse";
+void pod_brand_set(const char *id) { snprintf(brand_id,sizeof brand_id,"%.223s",id); }
 static const char *pod_brand_id(void) { return brand_id; }
 '''
     else:

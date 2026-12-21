@@ -5,7 +5,8 @@ const assert=require('node:assert/strict')
  try{
   const p=await b.newPage()
   p.setDefaultTimeout(7500)
-  let model='muse',calls=0
+  let model='muse',calls=0,approval=false,otp={otp:{code:'234567',seconds:50}}
+  const pictureChoice=Promise.withResolvers()
   const errors=[]
   p.on('pageerror',e=>{errors.push(e.name);console.error(e.message)})
   await p.addInitScript(()=>{
@@ -19,17 +20,28 @@ const assert=require('node:assert/strict')
   await p.route('**/muse/**',async r=>{
     const action=r.request().url().split('/muse/')[1]
     let json={}
-    if(action==='status')json={state:'offline',note:'offline'}
+    if(action==='status')json={state:'offline',note:'offline',approval}
+    else if(action==='cloud/info'&&model==='example/picture')json={error:'Aggiornamento non disponibile'}
     else if(action==='cloud/info')json={mac:'020000000009',models:[{name:'Mock',category:'Test',id:'example/mock'},{name:'Picture',category:'Immagini',id:'example/picture',kind:'image'}],model,source:'system'}
-    else if(action==='cloud/choose'){model=r.request().postDataJSON().model;json={model}}
-    else if(action==='cloud/otp')json={otp:{code:'234567',seconds:50}}
+    else if(action==='cloud/choose'){
+      const selected=r.request().postDataJSON().model
+      if(selected==='example/picture')await pictureChoice.promise
+      model=selected
+      json={model}
+    }
+    else if(action==='cloud/otp')json=otp
     else if(action==='cloud/chat'){
       assert.equal(r.request().postDataJSON().model,model)
       json=model==='example/picture'?{imageId:'1',reply:'Salvata'}:{reply:'Risposta del modello'};calls++
     }else if(action==='cloud/image'){
       assert.equal(r.request().postDataJSON().id,'1')
       json={mime:'image/png',data:require('node:fs').readFileSync(require('node:path').join(__dirname,'brands/muse.png')).toString('base64')}
-    }else if(action==='cloud/history')json={messages:[{role:'assistant',text:'Storico del modello',seq:1}]}
+    }else if(action==='cloud/history'){
+      assert.deepEqual(r.request().postDataJSON(),{all:true})
+      json={messages:[{role:'assistant',model:'other/demo',text:'Storico del modello',seq:1,at:400}]}
+    }else if(action==='history'){
+      json={messages:[{role:'assistant',text:'Storico Muse',seq:1,at:300}]}
+    }
     else errors.push(action)
     await r.fulfill({json})
   })
@@ -41,6 +53,18 @@ const assert=require('node:assert/strict')
   await p.getByText('234567').waitFor()
   await p.click('#hideCode')
   assert.equal(await p.locator('#digits').innerText(),'')
+  otp={otp:{code:'345678',seconds:1}}
+  await p.click('#showCode')
+  await p.getByText('345678').waitFor()
+  await p.locator('#podCode').waitFor({state:'hidden',timeout:3000})
+  assert.equal(await p.textContent('#digits'),'')
+  otp={otp:{code:'456789',seconds:50}}
+  await p.click('#showCode')
+  await p.getByText('456789').waitFor()
+  otp={error:'Offline'}
+  await p.locator('#expiry').filter({hasText:'Offline'}).waitFor()
+  assert.equal(await p.textContent('#digits'),'')
+  await p.click('#hideCode')
   await p.click('#provider + .select2 .select2-selection')
   await p.keyboard.type('example/mock')
   await p.evaluate(()=>window.refreshModels())
@@ -53,11 +77,25 @@ const assert=require('node:assert/strict')
   assert.equal(calls,1)
   await p.click('#openHistory')
   await p.getByText('Storico del modello').waitFor()
+  assert.deepEqual(await p.locator('#historyRows strong').allTextContents(),['Muse','other/demo'])
+  await p.fill('#historySearch','other/')
+  assert.equal(await p.locator('#historyRows article').count(),1)
   await p.click('#closeHistory')
-  await p.selectOption('#provider','example/picture')
   await p.fill('#message','Logo')
+  await p.selectOption('#provider','example/picture')
+  assert(await p.isDisabled('#message'))
+  assert(await p.isDisabled('#chat button'))
+  await p.evaluate(()=>document.querySelector('#chat').requestSubmit())
+  assert.equal(await p.inputValue('#message'),'Logo')
+  pictureChoice.resolve()
+  await p.waitForSelector('#message:enabled')
+  await p.evaluate(()=>window.refreshModels())
+  assert.equal(await p.inputValue('#provider'),'example/picture')
+  assert.equal(await p.inputValue('#message'),'Logo')
+  assert.equal(calls,1)
   await p.press('#message','Enter')
   await p.waitForSelector('#podImage:visible')
+  assert.equal(calls,2)
   await p.click('#podImage')
   assert(!await p.isVisible('#podImage'))
   await p.click('#log .generated')
@@ -66,6 +104,11 @@ const assert=require('node:assert/strict')
   await p.locator('#setup').waitFor()
   await p.waitForFunction(()=>document.querySelector('#provider + .select2').textContent.includes('Muse'))
   assert(!await p.isVisible('#podImage'))
+  approval=true
+  await p.waitForSelector('#museApproval:visible')
+  approval=false
+  await p.waitForSelector('#museApproval',{state:'hidden'})
+  assert.equal(calls,2)
   assert.deepEqual(errors,[])
   console.log('2FA overlay, provider selection, history and chat OK')
  }finally{await b.close()}

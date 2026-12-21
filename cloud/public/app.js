@@ -1,5 +1,24 @@
 import {searchSelect,clearPickers,setSelection,onSelection} from './search/picker.js'
 const $=id=>document.getElementById(id)
+const local=location.origin==='http://localhost:8766'
+if(local){
+  document.title='musePOD · Console locale'
+  document.querySelector('.tag').textContent='CONSOLE LOCALE'
+  $('welcome').textContent='Console locale'
+  $('guide').textContent='Accedi con il MAC e la password locali. Al primo avvio li trovi in %LOCALAPPDATA%\\musePOD\\localhost\\accesso.txt.'
+  const simulator=document.createElement('a')
+  simulator.href='http://127.0.0.1:8765/#muse'
+  simulator.target='_blank'
+  simulator.rel='noopener noreferrer'
+  simulator.textContent='Apri il simulatore per il codice 2FA ↗'
+  simulator.style.color='inherit'
+  $('auth').querySelector('.fine').replaceChildren(simulator)
+  $('pairButton').textContent='Configura il POD autonomo via USB'
+  $('pairButton').addEventListener('click',event=>{
+    event.stopImmediatePropagation()
+    location.href='/diretto'
+  },true)
+}
 let me,admin,tab='Il mio POD',ticket,noticeTimer
 function notify(message){
   clearTimeout(noticeTimer)
@@ -32,6 +51,9 @@ function node(tag,text,cls){
   return el
 }
 const mac=s=>s.match(/../g).join(':')
+const usd=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'USD',maximumFractionDigits:6}).format(n||0)
+const keyName={user:'personale',pod:'del POD',system:'di sistema',none:'assente'}
+const requestState={pending:'In corso',done:'Completata',unknown:'Esito incerto',removed:'Contenuto rimosso'}
 const action=(text,fn,cls='ghost')=>{
   const btn=node('button',text,cls)
   btn.type='button'
@@ -74,7 +96,7 @@ submit($('login'),async body=>{
   $('login').reset();$('login').hidden=true
   $('step').textContent='02 / 02　 VERIFICA'
   $('welcome').textContent='Controlla il POD'
-  $('guide').textContent='Sul dispositivo associato apri 2FA e inserisci qui le sei cifre. Se non hai chiesto tu l’accesso, ignora il codice.'
+  $('guide').textContent=local?'Nel simulatore apri Il mio Muse e premi 2FA sul POD. Inserisci il codice entro 90 secondi.':'Sul dispositivo associato apri 2FA e inserisci qui le sei cifre. Se non hai chiesto tu l’accesso, ignora il codice.'
   $('verify').hidden=false
   $('verify').elements.code.focus()
 })
@@ -109,18 +131,84 @@ function personal(){
   const chat=image?box('Genera un’immagine','Ogni descrizione crea un’immagine a pagamento con la chiave attiva. Il risultato viene salvato nella galleria privata del POD.',true):
     box('Prova il modello','Invia testo a OpenRouter con la chiave attiva. Le conversazioni sono separate per POD e modello.',true)
   const answer=node('div',null,'answer')
+  const balance=node('p')
+  function showBalance(info){
+    balance.textContent='Chiave '+keyName[me.source]+' · '+usd(info.spent)+' nel mese · '+(info.budget?'Soglia '+usd(info.budget):'Nessuna soglia')+(info.missing?' · '+info.missing+' costi ignoti':'')
+  }
+  if(me.month)showBalance(me)
+  chat.append(balance)
   const ask=formFor(image?'Genera e salva':'Invia a OpenRouter',[field('text',image?'Descrivi l’immagine':'Messaggio','textarea')],async body=>{
     answer.textContent=image?'Generazione in corso…':'Attendo la risposta…'
     try{
-      const result=await api('chat',{...body,model:me.model})
-      answer.textContent=result.reply
+      const requestId=crypto.randomUUID()
+      const result=await api('chat',{...body,model:me.model,requestId})
+      if(result.balance&&chat.isConnected){
+        Object.assign(me,result.balance)
+        showBalance(me)
+      }
+      answer.textContent=result.reply||requestState[result.status]
       ask.reset()
       if(result.imageId)await preview(answer,result.imageId,body.text)
-    }catch(e){answer.textContent=e.message}
+    }catch(e){answer.textContent=e.message+' Verifica le richieste in Consumi prima di riprovare.'}
   })
   chat.append(ask,answer,action('Cancella la cronologia del modello',async()=>{
-    if(confirm('Eliminare i messaggi salvati per questo modello?'))await update('clear',{})
+    if(confirm('Eliminare i messaggi salvati per questo modello?'))await update('clear',{model:me.model})
   }))
+}
+async function spending(){
+  const c=box('Consumi del POD','Mese UTC. I costi riportati da OpenRouter comprendono anche le prove dei modelli.',true)
+  const info=await api('usage')
+  if(!c.isConnected)return
+  row(c,usd(info.spent)+' · '+info.month,'Chiave attiva '+keyName[me.source]+' · '+info.missing+' richieste senza prezzo comunicato')
+  const input=field('budget','Soglia mensile in USD · 0 per disattivare','number')
+  Object.assign(input.firstElementChild,{min:0,max:100000,step:'0.01',value:info.budget})
+  c.append(formFor('Salva soglia',[input],b=>update('budget',{budget:Number(b.budget)})),
+    node('p','La soglia blocca nuovi invii dopo il raggiungimento del totale noto. Una singola risposta può superarla. Per un limite rigido usa anche i controlli del provider.'))
+  for(const item of info.rows)row(c,item.model,usd(item.total)+' · '+item.calls+' richieste · chiave '+keyName[item.source])
+  const jobs=box('Ultime richieste','Recuperare una risposta già prodotta non avvia una nuova generazione. Se l’esito è incerto verifica anche la galleria.',true)
+  jobs.append(action('Aggiorna elenco',()=>switchTab('Consumi')))
+  for(const job of info.jobs){
+    const pane=node('div',null,'answer')
+    row(jobs,job.model,new Date(job.ts).toLocaleString('it-IT')+' · '+requestState[job.status],
+      action('Recupera',async()=>{
+        const r=await api('recover',{requestId:job.requestId})
+        pane.textContent=r.reply||requestState[r.status]
+        if(r.imageId)await preview(pane,r.imageId,'Immagine recuperata')
+      }))
+    jobs.append(pane)
+  }
+}
+async function archive(){
+  const c=box('Archivio chat','Conversazioni del POD, incluse le categorie sostituite. Le immagini restano nella galleria.',true)
+  const {chats}=await api('archives')
+  if(!chats.length)c.append(node('p','Nessuna conversazione salvata.'))
+  if(chats.length)chats.unshift({model:null,pairs:chats.reduce((n,r)=>n+r.pairs,0),ts:chats[0].ts})
+  for(const {model,pairs,ts} of chats){
+    const area=node('div',null,'answer')
+    let before=null
+    const more=action('Precedenti',async()=>{
+      const r=model?await api('archive',{model,before}):await api('history',{all:true,before})
+      const page=node('div')
+      for(const m of r.messages){
+        page.append(node('strong',(m.role==='user'?'Tu · ':'')+(m.model||model)),node('p',m.text))
+      }
+      before=r.before
+      more.hidden=area.hidden||!before
+      area.prepend(page)
+    })
+    more.hidden=area.hidden=true
+    const toggle=action(model?'Apri / chiudi':'Storico unico',()=>{
+      area.hidden=!area.hidden
+      more.hidden=area.hidden||!before
+      if(!area.hidden&&!area.childElementCount)more.click()
+    })
+    const buttons=[toggle]
+    if(model)buttons.push(action('Elimina chat',async()=>{
+      if(confirm('Eliminare tutti i messaggi di '+model+'?'))await update('erase',{model})
+    }))
+    row(c,model||'Tutti i modelli',pairs+' scambi · '+new Date(ts).toLocaleString('it-IT'),...buttons)
+    c.append(more,area)
+  }
 }
 async function preview(parent,id,prompt){
   const {mime,data}=await api('image',{id})
@@ -148,6 +236,10 @@ async function gallery(){
   }
 }
 function keys(){
+  if(local){
+    const usb=box('POD autonomo','Le chiavi qui sotto riguardano il simulatore. Per il POD fisico usa una chiave dedicata via USB.')
+    usb.append(action('Configura via USB',()=>location.href='/diretto'))
+  }
   for(const [scope,title,has] of [['pod','Questo POD',me.hasPod],['user','Il mio account',me.hasUser],...(admin?[['system','Sistema',admin.system]]:[])]){
     const c=box(title,has?'Chiave configurata. Per sicurezza il valore non viene mostrato.':'Nessuna chiave configurata.')
     const key=field('key','Chiave OpenRouter','password','sk-or-…')
@@ -163,7 +255,7 @@ function keys(){
 }
 function accounts(){
   const list=box('Dispositivi',admin?'Gestisci accessi e uso della chiave di sistema.':'Dispositivi associati al tuo spazio.',true)
-  list.append(action('Associa TriviaPOD via USB',()=>$('usb').showModal()))
+  list.append(action(local?'Configura il POD autonomo via USB':'Associa TriviaPOD via USB',()=>local?location.href='/diretto':$('usb').showModal()))
   for(const d of admin?.pods||me.pods){
     const opts=[]
     const manage=(action,value)=>update('manage',{action,value,mac:d.mac})
@@ -272,7 +364,7 @@ async function editModel(editor,kind,old){
 }
 function switchTab(name){
   tab=name
-  const views={'Il mio POD':personal,'Galleria':gallery,'Chiavi':keys,'Dispositivi':accounts}
+  const views={'Il mio POD':personal,'Galleria':gallery,'Archivio':archive,'Consumi':spending,'Chiavi':keys,'Dispositivi':accounts}
   if(admin)views['Modelli AI']=models
   $('tabs').replaceChildren(...Object.keys(views).map(n=>action(n,()=>switchTab(n),n===tab?'active':'ghost')))
   clearPickers($('view'))

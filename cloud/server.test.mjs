@@ -11,7 +11,7 @@ test('POD authentication, authorization, catalog, key precedence, separation and
   const token=randomBytes(32).toString('base64url')
   const cfg={origin:'https://test.invalid',master:randomBytes(32).toString('base64url'),mac,password:await password(pwd),tokenHash:createHash('sha256').update(token).digest('hex')}
   const mockKey=name=>'sk-or-'+name.repeat(26)
-  let used,server,base,body,invalid=false
+  let used,server,base,body,invalid=false,hold
   const png=readFileSync(new URL('../scripts/brands/muse.png',import.meta.url)).toString('base64')
   async function start(){
     server=createApp(cfg,db,async(url,o)=>{
@@ -19,6 +19,7 @@ test('POD authentication, authorization, catalog, key precedence, separation and
       if(url.endsWith('/models'))return Response.json({data:[{id:image?'sample/picture':'sample/mock',name:'Sample',architecture:{input_modalities:['text'],output_modalities:[image?'image':'text']},pricing:{prompt:'0',completion:'0'},supported_parameters:['reasoning','structured_outputs'],reasoning:{mandatory:true,supported_efforts:['none','low']}}]})
       used=o.headers.Authorization
       body=JSON.parse(o.body)
+      if(hold)await hold()
       if(url.endsWith('/images'))return Response.json({data:[{b64_json:invalid?'YWJj':png}]})
       if(body.model==='sample/mock')return Response.json({choices:[{message:{content:body.response_format?(invalid?'{"risposta":"Milano"}':'{"risposta":"Roma"}'):'Roma'}}]})
       return Response.json({choices:[{message:{content:'private message example'}}]})
@@ -76,7 +77,35 @@ test('POD authentication, authorization, catalog, key precedence, separation and
   await post('choose',{model},admin)
   assert.equal((await post('history',{mac:other},admin)).messages.length,0)
   assert.equal((await post('history',{},user)).messages.length,6)
+  // The simulator can change the active model while another tab still shows the old one.
+  const second=info.models[1].id
   const edit={id:'sample/mock',previous:model,category:'Conversazione',enabled:true,effort:'low'}
+  await post('choose',{mac:other,model:second},t2)
+  await post('chat',{...msg,model:second},t2)
+  await post('history',{mac:other,model},t2,409)
+  await post('clear',{model},user,409)
+  await post('clear',{},user,409)
+  assert.equal((await post('history',{model:second},user)).messages.length,2)
+  const mixed=await post('history',{all:true,mac:other},t2)
+  assert.deepEqual(mixed.messages.map(m=>m.model),[model,model,model,model,model,model,second,second])
+  assert.equal((await post('history',{all:true},admin)).messages.length,0)
+  await post('choose',{model},user)
+  // Hold the upstream response while a second client tries to switch providers.
+  const entered=Promise.withResolvers(),release=Promise.withResolvers()
+  hold=()=>{entered.resolve();return release.promise}
+  const pending=post('chat',msg,t2)
+  try{
+    await Promise.race([entered.promise,pending.then(()=>assert.fail('Expected a pending chat'))])
+    await post('choose',{model:second},user,409)
+    await post('model',{id:model,enabled:false},admin,409)
+    await post('model',edit,admin,409)
+    await post('clear',{model},user,409)
+  }finally{
+    hold=null
+    release.resolve()
+    await pending
+  }
+  assert.equal((await post('history',{model},user)).messages.length,8)
   await post('test',edit,user,403)
   await post('test',{...edit,mac},token,403)
   await post('model',{...edit,effort:'none'},admin,400)
@@ -116,7 +145,8 @@ test('POD authentication, authorization, catalog, key precedence, separation and
   await post('image',{id,mac:other},admin,404)
   await post('removeimage',{id},admin,404)
   await post('removeimage',{id,mac:other},t2,403)
-  await post('clear',{},user)
+  await post('clear',{model:pic.id},user)
+  assert.deepEqual((await post('history',{model:pic.id},user)).messages,[])
   assert.equal((await post('image',{id},user)).mime,'image/png')
   await post('manage',{action:'active',mac:other,value:false},admin)
   await post('me',{},user,401)

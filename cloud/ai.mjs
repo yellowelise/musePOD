@@ -17,7 +17,7 @@ export function catalogEntries(rows,kind){
     const efforts=reason||params.includes('reasoning')||params.includes('reasoning_effort')
       ? levels.filter(e=>(e!=='none'||!reason?.mandatory)&&(!reason?.supported_efforts||reason.supported_efforts.includes(e))):[]
     const format=params.includes('structured_outputs')?'json_schema':params.includes('response_format')?'json_object':'prompt'
-    entries.push({kind,id:m.id,name:m.name,input,output,efforts,format,defaultEffort:reason?.default_effort})
+    entries.push({kind,id:m.id,name:m.name,input,output,efforts,format,audio:m.architecture.input_modalities.includes('audio'),defaultEffort:reason?.default_effort})
   }
   return entries
 }

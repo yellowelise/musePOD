@@ -2,9 +2,9 @@
 <html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>musePOD · Simulatore TriviaPOD</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="panel.css">
 <link rel="stylesheet" href="/search/select2.min.css"><link rel="stylesheet" href="/search/picker.css">
-<header><div class="brand">muse<span>POD</span></div><span class="division">Simulatore TriviaPOD</span><a class="chip" href="install/" hidden>Installa via USB ↗</a></header>
+<header><div class="brand">muse<span>POD</span></div><span class="division">Simulatore TriviaPOD</span><button id="health">Diagnostica</button><a class="chip" href="install/" hidden>Installa via USB ↗</a></header>
 <main><section class="stage">
-<div class="upper"><span class="mono"><i></i> <span id="state">AVVIO</span></span><button id="restart">↻ Riavvia</button></div>
+<div class="upper"><span class="mono"><i></i> <span id="state">AVVIO</span></span><button id="restart">↻ Riavvia</button><button id="full" aria-label="Schermo intero" title="Schermo intero">⛶</button></div>
 <div class="holder"><div class="pod" id="pod">
 <button id="btnA" aria-label="Altoparlante" title="Altoparlante (A)"></button>
 <button id="btnB" aria-label="Parla" title="Tieni premuto per parlare (Spazio)"></button>
@@ -13,17 +13,30 @@
 <img id="podImage" alt="Anteprima generata. Tocca per chiudere" role="button" tabindex="0" hidden>
 <div id="podCode" hidden><span>ACCESSO CONSOLE</span><strong id="digits"></strong><small id="expiry"></small><button id="hideCode">Chiudi</button></div>
 </div></div></div></div>
-<div class="lower"><span class="mono">466 × 466 PX</span><div class="zoom"><button id="minus">−</button><span id="size">100%</span><button id="plus">+</button></div><button id="full">⛶</button></div>
+<div class="lower"><span class="mono">466 × 466 PX</span><div class="zoom"><button id="minus">−</button><span id="size">100%</span><button id="plus">+</button></div>
+<div class="tilt">
+<button id="tiltPad" type="button" aria-label="Inclina il POD" aria-describedby="tiltHelp" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" title="Trascina per inclinare o usa le frecce">
+<svg viewBox="0 0 100 100" aria-hidden="true">
+<circle cx="50" cy="50" r="32" stroke-dasharray="1 4.027"/>
+<path d="M45 15l5-5 5 5M85 45l5 5-5 5M55 85l-5 5-5-5M15 55l-5-5 5-5"/>
+</svg>
+<span class="stick"></span>
+</button>
+<span id="tiltLabel" class="mono">Inclina</span>
+</div></div>
 </section>
 <aside><div class="tabs"><button id="demo" aria-pressed="true">Simulazione</button><button id="real" aria-pressed="false">Il mio Muse</button></div>
 <section id="live" hidden>
 <h2 id="museName">Il mio Muse</h2><p id="connection" role="status">Verifica connessione…</p>
+<p id="museApproval" role="status" hidden>Conferma richiesta. Apri l’app Muse sul telefono, controlla i dettagli e accetta o rifiuta la richiesta.</p>
 <div id="podProvider">
 <div class="providerTop"><a href="https://pod.pubblica.app/" target="_blank" rel="noopener noreferrer">Console POD ↗</a><button type="button" id="showCode">2FA sul POD</button></div>
 <div id="cloudMac"></div>
 <label for="provider">Provider e modello</label>
 <select id="provider"><option value="muse">Muse · predefinito</option></select>
 <small id="cloudNote" role="status"></small>
+<label id="voiceRoute" hidden><input type="checkbox" id="cloudMic"><span id="voiceTarget"></span></label>
+<button id="recover" hidden>Recupera ultima risposta</button>
 <a href="https://pod.pubblica.app/#usb" target="_blank" rel="noopener noreferrer">Associa un POD fisico via USB ↗</a>
 <form id="claimPod" hidden><input type="password" maxlength="64" required placeholder="Codice di abbinamento POD" autocomplete="off" aria-label="Codice di abbinamento POD"><button>Associa</button></form>
 </div>
@@ -67,8 +80,10 @@
 <p>Tieni premuto il tasto blu e rilascialo per vedere una risposta di esempio. Scorri verso destra sull’avatar per rileggere le risposte di prova.</p>
 </div><button id="talk">Tieni premuto per parlare <kbd>Spazio</kbd></button>
 <div class="pair"><button id="sound">Audio attivo</button><button id="sleep">Standby</button></div>
-<p id="dialHelp">Ruota il dito sul bordo per regolare il volume, sfogliare i messaggi o scorrere le impostazioni.</p>
-<div id="examples"><label>Risposta simulata<input id="reply" maxlength="160" value="Ciao! Sono Muse. Come posso aiutarti?"></label>
+<p id="dialHelp">Tocca il logo in basso a destra per scegliere il modello. Scorri a sinistra per giochi e strumenti, poi ancora per le impostazioni. Ruota il dito sul bordo per regolare il volume o scorrere gli elenchi.</p>
+<button id="arcade">Giochi e strumenti offline</button>
+<p class="note" id="tiltHelp">Trascina il disco blu o usa le frecce per inclinare il POD. Nel Labirinto puoi anche toccare la direzione di marcia.</p>
+<div id="examples"><label>Risposta simulata<input id="reply" maxlength="4096" value="Ciao! Sono Muse. Come posso aiutarti?"></label>
 <h3>Scenari</h3><div class="pair"><button data-mode="idle">Pronto</button><button id="openPair">Abbina telefono</button><button data-mode="offline">Senza rete</button><button data-mode="error">Errore</button></div>
 <label>Batteria <output id="pct">80%</output><input type="range" id="battery" value="80"></label>
 <label><input id="usb" type="checkbox"> Alimentazione USB</label>
@@ -91,6 +106,14 @@
 <div id="historyRows"></div>
 </section>
 <footer><span>Solo lettura</span><button id="latest">Ultimi messaggi ↓</button></footer>
+</dialog>
+<dialog id="healthDialog" aria-labelledby="healthTitle">
+<header><h2 id="healthTitle">Diagnostica POD</h2><button id="healthClose" aria-label="Chiudi diagnostica">✕</button></header>
+<div id="checks" role="status"></div>
+<details><summary>Collaudo della scheda di prova</summary>
+<p>Completa solo le prove eseguite su un dispositivo fisico. I risultati restano in questa scheda del browser.</p>
+<div id="bench"></div></details>
+<footer><button id="healthRefresh">Aggiorna</button><button id="healthSave">Esporta JSON</button></footer>
 </dialog>
 <script src="/search/jquery.slim.min.js"></script><script src="/search/select2.min.js"></script>
 <script type="module" src="app.js"></script></html>

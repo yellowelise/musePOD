@@ -3,13 +3,17 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
-#include "cJSON.h"
-
 typedef struct {
     bool user;
+    int64_t at;
+    uint32_t picture;
+    char provider[48];
     char text[4096];
 } pod_message_t;
 
+#define POD_SAVED_ROWS 28
+#ifndef POD_MESSAGES_ONLY
+#include "cJSON.h"
 typedef enum { PAGE_ERROR, PAGE_END, PAGE_SKIP, PAGE_MESSAGE } pod_page_t;
 
 static bool field_is(const cJSON *item, const char *key, const char *expected)
@@ -48,6 +52,11 @@ static pod_page_t parse_page(const char *data, size_t length, int64_t *cursor,
         goto done;
     }
     message->user = user;
+    const cJSON *at = cJSON_GetObjectItemCaseSensitive(row, "occurred_at_ms");
+    message->at = cJSON_IsNumber(at) && at->valuedouble > 0 && at->valuedouble < 8640000000000000.0
+        ? (int64_t)at->valuedouble : 0;
+    message->picture = 0;
+    strcpy(message->provider, "Muse");
     const char *text = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(row, "display_text"));
     if (cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(row, "display_text_ready")))
         text = "Messaggio in elaborazione...";
@@ -67,3 +76,4 @@ done:
     cJSON_Delete(root);
     return outcome;
 }
+#endif

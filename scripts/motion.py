@@ -29,14 +29,31 @@ def activity(event, main=False):
     return 'working'
 
 
+def approval_pending(event, previous=False, main=False):
+    payload = event.get('payload')
+    if not isinstance(payload,dict) or (main and payload.get('is_thread') is not False):
+        return previous
+    kind = event.get('event')
+    if kind == 'agent.status' and payload.get('activity_code'):
+        return payload['activity_code'] == 'needs_approval'
+    if kind == 'task.status':
+        status = payload.get('status')
+        if status == 'pending_user_confirmation': return True
+        if status in ('user_confirmed','user_denied','user_rejected','completed','failed','cancelled'):
+            return False
+    return previous
+
+
 class TurnUpdates:
     """Observe the side chat subscription already opened by send_and_wait."""
     def __init__(self, link):
         self.link, self.pose = link, 'working'
+        self.approval = False
 
     async def subscribe_chat(self, session_id, *, opened):
         async for event in self.link.subscribe_chat(session_id, opened=opened):
             self.pose = activity(event) or self.pose
+            self.approval = approval_pending(event,self.approval)
             yield event
 
 
@@ -45,6 +62,7 @@ class Presence:
     def __init__(self):
         self.task = self.link = self.expiry = None
         self.pose = 'idle'
+        self.approval = False
         self.connected = False
 
     def stop(self):
@@ -66,9 +84,10 @@ class Presence:
     async def listen(self, link):
         try:
             async for event in link.subscribe_chat():
-                pose = activity(event, main=True)
-                del event
                 if self.task is not asyncio.current_task(): return
+                pose = activity(event, main=True)
+                self.approval = approval_pending(event,self.approval,main=True)
+                del event
                 if pose:
                     self.connected, self.pose = True, pose
         except Exception:

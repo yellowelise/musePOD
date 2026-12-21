@@ -1,5 +1,5 @@
-export async function api(action,body=''){
-  const r=await fetch('/muse/'+action,{method:'POST',body})
+export async function api(action,body='',headers={},signal){
+  const r=await fetch('/muse/'+action,{method:'POST',body,headers,signal})
   if(!r.ok)throw Error('Servizio locale non disponibile')
   return r.json()
 }

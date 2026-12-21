@@ -64,7 +64,13 @@ bool sim_history_read(FILE *in, unsigned id, int rows)
         if (n >= sizeof(discard) || fread(dest, 1, n, in) != n) return false;
         if (accept) {
             dest[n] = 0;
-            messages[i].user = header[0] == 1;
+            messages[i].user = (header[0] & 1) != 0;
+            if(header[0] & 128){
+                char *end=memchr(dest,0,n);
+                if(!end || end-dest >= (ptrdiff_t)sizeof messages[i].provider)return false;
+                strcpy(messages[i].provider,dest);
+                memmove(dest,end+1,n-(size_t)(end-dest));
+            }
             prepare_text(&messages[i]);
         }
     }

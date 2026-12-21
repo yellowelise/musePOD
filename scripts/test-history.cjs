@@ -12,7 +12,7 @@ const assert=require('node:assert/strict')
     const entries=page.locator('#historyRows article')
     await entries.first().waitFor({timeout:15000})
     const count=await entries.count()
-    assert(count>0&&count<=20)
+    assert(count>0&&count<=40)
     const atBottom=()=>page.locator('#historyScroll').evaluate(el=>el.scrollHeight-el.scrollTop-el.clientHeight<2)
     assert(await atBottom())
     if(await page.isVisible('#older')){

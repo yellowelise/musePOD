@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>musePOD · OpenRouter diretto</title>
+<link rel="stylesheet" href="/diretto.css">
+<script src="/diretto.js" defer></script>
+</head>
+<body>
+<header><strong>muse<b>POD</b></strong><a href="/">Console del simulatore ↗</a></header>
+<main>
+<section>
+<div class="dial" aria-hidden="true"><i></i><i></i></div>
+<small>POD FISICO</small>
+<h1>OpenRouter<br>diretto</h1>
+<p>Configura il POD via USB una volta. Poi ti basta il Wi-Fi, anche con il PC spento.</p>
+<h2>Come si usa</h2>
+<p>Per regolare il timbro di Muse Live scorri a sinistra dall’avatar e apri <strong>Strumenti → Voce</strong>. Scegli un profilo, premi <strong>Ascolta</strong> per una prova offline e poi <strong>Salva</strong>. Il filtro agisce sull’altoparlante durante le chiamate. Per disattivarlo salva <strong>Originale</strong>.</p>
+<p>Per le conferme a voce seleziona <strong>Muse Live</strong> prima della richiesta. Tieni premuto il blu per parlare, rilascialo e rispondi nello stesso modo quando Muse chiede conferma. Il giallo chiude la chiamata. Se la richiesta è nata da una nota vocale o da un messaggio, accetta o rifiuta nell’app Muse sul telefono.</p>
+<p>Tocca il logo sul quadrante, scegli un modello e tieni premuto il tasto blu per parlare. Torna a Muse dallo stesso menu.</p>
+<p>Gemini riceve la voce direttamente. Per gli altri modelli il POD invia prima l’audio a Whisper su OpenRouter. La trascrizione e la risposta vengono addebitate separatamente.</p>
+<h2>Cronologia e immagini</h2>
+<p>Scorri a destra dal quadrante per sfogliare le risposte di Muse e dei modelli OpenRouter. Tocca il messaggio di FLUX per riaprire la foto. Per tenerne una copia, collega il POD e scarica il JPEG mentre è visibile sul display.</p>
+<button id="photo" disabled>Scarica immagine aperta</button>
+<p class="fine">Il file passa via USB al browser. Sul POD restano fino a 10 scambi di testo e 4 immagini, secondo lo spazio disponibile. La memoria non è cifrata.</p>
+</section>
+<section class="card">
+<h2>Chiave del dispositivo</h2>
+<p>Collega il POD già connesso al Wi-Fi. Usa Chrome o Edge e chiudi altre connessioni alla porta USB.</p>
+<button id="connect">Collega il POD via USB</button>
+<p id="status" role="status">In attesa del dispositivo</p>
+<fieldset id="settings" disabled>
+<label for="key">Chiave API OpenRouter</label>
+<input id="key" type="password" maxlength="226" placeholder="sk-or-…" autocomplete="off" spellcheck="false">
+<p>La chiave passa via USB al POD, che la verifica con OpenRouter. Usa una chiave dedicata con limite di spesa perché la memoria del POD non è cifrata.</p>
+<button id="save">Verifica e salva sul POD</button>
+<div><button id="test">Verifica connessione</button><button id="remove">Rimuovi chiave</button></div>
+</fieldset>
+<p class="fine">La verifica non genera risposte a pagamento. Se la chiave viene rifiutata, il POD conserva quella precedente.</p>
+</section>
+</main></body></html>

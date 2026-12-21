@@ -1,5 +1,6 @@
 /* LVGL thread only. Shared by the TriviaPOD and the SDL display. */
 extern void pod_history_step(int direction);
+#include "pod_arcade.h"
 static lv_indev_read_cb_t dial_read_panel;
 static lv_obj_t *dial_glow, *dial_light;
 static lv_style_t dial_focus;
@@ -66,12 +67,28 @@ static void dial_option(int direction)
     lv_obj_scroll_to_y(list, target > 0 ? target : 0, LV_ANIM_OFF);
 }
 
-static lv_obj_t *dial_target(void)
+static bool dial_uncovered(void)
 {
-    if (!s_tv || s_dark || muse_state_asleep() || muse_passcode_ui_covering() ||
+    if (picker.root || deck.page || !s_tv || s_dark || muse_state_asleep() || muse_passcode_ui_covering() ||
         muse_passcode_ui_locked_face() || muse_menu_is_open() || muse_options_ui_open() ||
         s_image_dsc.data || !lv_obj_has_flag(s_cover, LV_OBJ_FLAG_HIDDEN) ||
-        !lv_obj_has_flag(s_pair, LV_OBJ_FLAG_HIDDEN)) return NULL;
+        !lv_obj_has_flag(s_pair, LV_OBJ_FLAG_HIDDEN)) return false;
+    return true;
+}
+
+/* Observe the pointer without capturing it. A swipe or rim turn owns its
+ * gesture as soon as it moves beyond the normal touch slop. */
+static bool pod_reply_touching(void)
+{
+    return s_indev && lv_indev_get_state(s_indev) == LV_INDEV_STATE_PRESSED &&
+           s_swipe.down && !muse_ui_touch_swiped() && !s_volume_swiping &&
+           dial_uncovered() && lv_tileview_get_tile_active(s_tv) == s_face &&
+           lv_obj_get_scroll_x(s_tv) == lv_obj_get_x(s_face);
+}
+
+static lv_obj_t *dial_target(void)
+{
+    if (!dial_uncovered()) return NULL;
     lv_obj_t *tile = lv_tileview_get_tile_active(s_tv);
     if (!tile || lv_obj_get_scroll_x(s_tv) != lv_obj_get_x(tile)) return NULL;
     if (tile == s_face && s_volume_hint && volume_swipe_allowed()) return tile;
@@ -216,4 +233,5 @@ static void dial_init(void)
     dial_glow = dial_arc(9, 0x28ddcf, LV_OPA_40);
     dial_light = dial_arc(5, 0x93fff1, LV_OPA_COVER);
     lv_indev_set_read_cb(s_indev, dial_read);
+    deck_init();
 }

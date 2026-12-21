@@ -1,0 +1,54 @@
+name: musePOD
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: DaveGamble/cJSON
+          ref: v1.7.19
+          path: .tools/cjson
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build python3-venv python3-dbus python3-gi python3-pil libsdl2-dev
+          /usr/bin/python3 -m venv ~/musepod/chat
+          ~/musepod/chat/bin/python -m pip install -r scripts/linux-requirements.txt
+          npm install --prefix .tools playwright-core@1.66.0
+          google-chrome --version
+      - name: Backend, local rules and packaging
+        run: |
+          node --test cloud/*.test.mjs
+          python3 scripts/test-release.py
+          gcc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined scripts/test-games.c -lm -o "$RUNNER_TEMP/games"
+          "$RUNNER_TEMP/games"
+      - name: Native simulator and synthetic profile
+        run: |
+          export PATH="/usr/bin:$PATH"
+          bash scripts/simulator.sh
+          python3 scripts/prepare_firmware.py
+          CJSON_SOURCE_DIR="$PWD/.tools/cjson" python3 scripts/test-pod-history.py
+          python3 scripts/check-avatar.py
+          python3 scripts/check-bluez.py
+          python3 scripts/check-live.py
+      - name: Browser regression tests
+        run: |
+          /usr/bin/python3 scripts/test-profile.py &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ >/dev/null
+          for name in test-adventure test-arcade test-round test-recovery test-cloud test-models test-usb test-pair live-test test-motion test-provider-avatar test-dial test-history test-rotation; do
+            node "scripts/$name.cjs"
+          done

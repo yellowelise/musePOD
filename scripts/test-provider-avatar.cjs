@@ -7,6 +7,7 @@ const assert=require('node:assert/strict')
   try{
     const p=await browser.newPage()
     const models=['one','two'].map(id=>({id:'test/'+id,name:id,category:'Demo'}))
+    const answer='Risposta di prova\n'+Array.from({length:12},(_,i)=>'Questa è la riga '+(i+2)).join('\n')
     let model='muse'
     const errors=[]
     p.on('pageerror',e=>errors.push(e.name))
@@ -20,9 +21,10 @@ const assert=require('node:assert/strict')
         return route.fulfill({json:{model}})
       }
       if(action==='chat'){
-        assert.deepEqual(data,{model,text:'Prova'})
+        assert.match(data.requestId,/^[0-9a-f-]{36}$/)
+        assert.deepEqual(data,{model,text:'Prova',requestId:data.requestId})
         await p.waitForTimeout(1000)
-        return route.fulfill({json:{reply:'Risposta di prova'}})
+        return route.fulfill({json:{reply:answer}})
       }
       errors.push(action)
       return route.abort()
@@ -56,11 +58,15 @@ const assert=require('node:assert/strict')
     await loaded()
     await p.fill('#message','Prova')
     const working=frame('ai-test/two','working')
+    const shown=p.waitForResponse(r=>r.url().endsWith('/frame')&&
+      r.request().postDataJSON().includes('reply='+answer)&&r.headers()['x-pod-reply']==='1',{timeout:10000})
     await p.press('#message','Enter')
     await working
     await p.getByText('Risposta di prova').waitFor()
+    await shown
     const reply=await frame('ai-test/two','idle')
     assert.equal(reply.request().headers()['x-muse-avatar'],'personal')
+    assert.equal(reply.headers()['x-pod-reply'],'1')
     await p.reload()
     await loaded()
     await frame('ai-test/two','idle')

@@ -1,8 +1,11 @@
 import {updateProfile,frameHeaders,rendered,previewMotion,museName} from './avatar.js'
 import {closeHistory} from './history.js'
+import {diagnostics} from './diagnostics.js'
+import {tiltControl} from './tilt.js'
 import {searchSelect,setSelection,onSelection} from './search/picker.js'
 const $=id=>document.getElementById(id)
 const canvas=$('screen'), ctx=canvas.getContext('2d',{alpha:false})
+const tilt=tiltControl($('tiltPad'),$('pod'),$('tiltLabel'))
 let queue=[], held=false, asleep=false, sound=true, volume=60, zoom=100, timer, mode='idle'
 const send=(...commands)=>queue.push(...commands)
 function state(label,...commands){
@@ -10,6 +13,7 @@ function state(label,...commands){
   send(...commands)
 }
 function scene(name){
+  tilt.reset()
   clearTimeout(timer)
   held=asleep=false
   mode=name
@@ -22,6 +26,7 @@ function scene(name){
   if(name==='idle')state('PRONTO')
 }
 function down(){
+  if(offlinePage)return
   if(real)return micDown()
   if(held||asleep)return
   if(mode!=='idle')return state('SELEZIONA PRONTO')
@@ -37,8 +42,7 @@ function up(){
   $('btnB').classList.remove('pressed')
   state('ELABORAZIONE','level=0','face=thinking')
   timer=setTimeout(()=>{
-    state('RISPOSTA','face=speaking','level=0.5','caption='+$('reply').value)
-    timer=setTimeout(()=>state('PRONTO','face=idle','level=0'),4500)
+    showReply($('reply').value || '…')
   },950)
 }
 for(const b of [$('btnB'),$('talk')]){
@@ -57,11 +61,12 @@ $('pwr').onclick=$('sleep').onclick=()=>{
   if(real)return
   up(); clearTimeout(timer)
   asleep=!asleep
+  tilt.reset()
   $('sleep').textContent=asleep?'Riattiva':'Standby'
   state(asleep?'STANDBY':'ATTIVO','face=idle','asleep='+Number(asleep))
 }
 onkeydown=e=>{
-  if($('historyDialog').open||e.target.closest('input,select,.select2-container')||e.repeat)return
+  if(document.querySelector('dialog[open]')||e.target.closest('input,select,.select2-container')||e.repeat)return
   if(e.code==='Space'){e.preventDefault();down()}
   if(e.code==='KeyA')$('sound').click()
   if(e.code==='KeyP')$('sleep').click()
@@ -96,6 +101,9 @@ canvas.onpointerdown=e=>{
   pointer=e.pointerId
   canvas.setPointerCapture(pointer)
   points=[point(e)]
+  // A stationary finger produces no pointermove. Send its down event now
+  // so the display can pause before the current page expires.
+  if(replying&&!asleep&&!offlinePage)streaming=true
 }
 canvas.onpointermove=e=>{
   if(pointer!==e.pointerId||asleep)return
@@ -111,7 +119,7 @@ canvas.onpointermove=e=>{
 canvas.onpointerup=e=>{
   if(pointer!==e.pointerId)return
   pointer=null
-  if(asleep){points=[];streaming=false;return $('sleep').click()}
+  if(asleep){cancelStroke();return $('sleep').click()}
   points.push(point(e))
   if(!streaming&&new Set(points.map(String)).size<3){
     previewMotion('waking')
@@ -120,23 +128,48 @@ canvas.onpointerup=e=>{
   }else flushStroke(true)
   streaming=false
 }
-canvas.onpointercancel=canvas.onlostpointercapture=e=>{
-  if(pointer!==e.pointerId)return
+function cancelStroke(){
   if(streaming)send('stroke=up')
   pointer=null
   streaming=false
   points=[]
 }
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(pointer===e.pointerId)cancelStroke()
+}
+window.addEventListener('blur',cancelStroke)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelStroke()})
+function showReply(text){
+  state('RISPOSTA','face=idle','level=0','reply='+text.replace(/\r\n?/g,'\n').replace(/\x00/g,' '))
+}
+let lastFrame=0,offlinePage=0,replying=false
 async function render(){
   const start=performance.now()
-  if(!document.hidden){
+  // Keep the simulator view alive (90 s timeout) without streaming a blank display.
+  if(!document.hidden&&(!asleep||queue.length||start-lastFrame>=60000)){
     try{
       const headers=frameHeaders(held,busy)
+      const sample=tilt.sample()
+      if(sample&&!asleep)send(sample)
       if(streaming)flushStroke()
       headers['X-Muse-Chat']=!real?'demo':pod?'usb':alternate()?'ai-'+cloudModel:'live'
       const response=await fetch('/frame',{method:'POST',headers,body:JSON.stringify(queue.splice(0))})
       if(!response.ok)throw Error(response.status)
       ctx.putImageData(new ImageData(new Uint8ClampedArray(await response.arrayBuffer()),466,466),0,0)
+      lastFrame=performance.now()
+      const active=response.headers.get('X-Pod-Reply')==='1'
+      if(replying&&!active&&$('state').textContent==='RISPOSTA'&&!queue.length)state(real?'MUSE':'PRONTO')
+      replying=active
+      const request=response.headers.get('X-Pod-Models')
+      if(request)dialModels(request)
+      const page=Number(response.headers.get('X-Pod-Page'))
+      if(page!==offlinePage){
+        offlinePage=page
+        canvas.dataset.page=String(page)
+        $('arcade').textContent=page?'Torna al quadrante':'Giochi e strumenti offline'
+        if(page){closeImage();hideCode();if(real)micUp(false)}
+        controls()
+      }
       rendered(response)
       const audio=response.headers.get('X-Muse-Audio')
       if(audio&&!queue.some(command=>command.startsWith('speaker='))){
@@ -168,8 +201,28 @@ import {Pod} from './usb.js'
 let pod=null,opening=false
 import {api,record} from './live.js'
 let real=false, online=false, busy=false, capture, serial=0, polling, previous=''
-let cloudModel='muse',cloudName='',cloudBusy=false,cloudTimer,codeTimer,codeEpoch=0
+let cloudModel='muse',cloudName='',cloudInfo,cloudBusy=false,changingModel=false,cloudTimer
+let codeTimer,codeExpiry,codeEpoch=0
 const alternate=()=>real&&!pod&&cloudModel!=='muse'
+const audioEnabled=()=>!!cloudInfo?.models?.find(m=>m.id===cloudModel)?.audio
+const canTalk=()=>!alternate()||audioEnabled()&&$('cloudMic').checked
+const recoveryKey=()=>cloudInfo?.mac&&'musepod.pending.'+cloudInfo.mac+'.'+cloudModel
+function pendingId(){
+  try{return localStorage.getItem(recoveryKey())}catch{return null}
+}
+function remember(id){
+  try{
+    if(id)localStorage.setItem(recoveryKey(),id)
+    else localStorage.removeItem(recoveryKey())
+  }catch{}
+}
+$('cloudMic').onchange=controls
+$('arcade').onclick=()=>{
+  if(held||busy||opening||changingModel||asleep)return
+  closeImage()
+  hideCode()
+  send(offlinePage?'arcade=close':'arcade=open')
+}
 function closeImage(){
   const image=$('podImage')
   if(!image.hidden){image.hidden=true;image.removeAttribute('src')}
@@ -192,6 +245,7 @@ async function showImage(id){
 function hideCode(){
   ++codeEpoch
   clearTimeout(codeTimer)
+  clearTimeout(codeExpiry)
   $('podCode').hidden=true
   $('digits').textContent=$('expiry').textContent=''
 }
@@ -203,11 +257,22 @@ $('showCode').onclick=async()=>{
   $('podCode').hidden=false
   $('expiry').textContent='Attendo la richiesta di accesso…'
   const until=Date.now()+90000
+  codeExpiry=setTimeout(hideCode,90000)
   async function poll(){
+    const started=Date.now()
     const r=await api('cloud/otp').catch(()=>({error:'Servizio non disponibile.'}))
     if(epoch!==codeEpoch)return
-    if(r.error){$('expiry').textContent=r.error;return}
+    if(r.error){
+      $('digits').textContent=''
+      $('expiry').textContent=r.error
+      return
+    }
     if(r.otp){
+      // The next poll can stall. Expire the displayed code independently.
+      const remaining=started+r.otp.seconds*1000-Date.now()
+      if(!(remaining>0))return hideCode()
+      clearTimeout(codeExpiry)
+      codeExpiry=setTimeout(hideCode,remaining)
       $('digits').textContent=r.otp.code
       $('expiry').textContent='Scade tra '+r.otp.seconds+' s · Non condividerlo'
     }else if($('digits').textContent||Date.now()>until)return hideCode()
@@ -215,17 +280,23 @@ $('showCode').onclick=async()=>{
   }
   poll()
 }
-async function loadCloud(){
-  if(!real||pod||busy||held||cloudBusy)return
+async function loadCloud(confirmedModel){
+  if(!real||pod||opening||busy||held||cloudBusy)return
   cloudBusy=true
   try{
-    const info=await api('cloud/info')
-    if(!real||pod||busy||held)return
+    // A successful choice is authoritative even if the next refresh goes offline.
+    const info=confirmedModel?{...cloudInfo,model:confirmedModel}:await api('cloud/info')
+    if(!real||pod||opening||busy||held)return
     if(!info.mac&&!info.error)return
     if(info.mac)$('cloudMac').textContent='MAC  '+info.mac.match(/../g).join(':')
     $('claimPod').hidden=!(info.paired===false||info.pair)
     $('showCode').disabled=!$('claimPod').hidden
     if(info.error){$('cloudNote').textContent=info.error;return}
+    if(!confirmedModel&&info.model!==cloudModel&&$('message').value.trim()&&cloudInfo){
+      $('cloudNote').textContent='Modello cambiato altrove. Salva la bozza e aggiorna la pagina.'
+      return
+    }
+    cloudInfo=info
     const models=info.models||[]
     const options=[new Option('Muse · predefinito','muse'),...models.map(m=>new Option(m.category+' · '+m.name,m.id))]
     if((document.activeElement!==$('provider')&&!$('podProvider').querySelector('.select2-container--open'))||cloudModel!==info.model){
@@ -236,36 +307,63 @@ async function loadCloud(){
       closeImage()
       closeHistory()
       $('log').replaceChildren()
-      $('message').value=''
       previous=''
+      $('cloudMic').checked=false
       cloudModel=info.model
       cloudName=models.find(m=>m.id===cloudModel)?.name||''
-      $('historyDialog').dataset.ai=cloudName
       clearTimeout(timer)
       if(canvas.dataset.reader)send('reset')
       send('face=idle','level=0','caption=')
-      check()
+      online=false
+      await check()
     }
-    const active=models.find(m=>m.id===cloudModel)
-    const purpose=active?.kind==='image'?'immagini a pagamento · salvate in Galleria':'chat di testo'
-    $('cloudNote').textContent=alternate()?(info.source==='none'?'Configura una chiave su Console POD.':'OpenRouter · '+purpose+' · chiave '+({system:'di sistema',user:'utente',pod:'del POD'}[info.source]||'')):''
+    showCloudCost(info)
+    return info
   }catch{$('cloudNote').textContent='Console non raggiungibile.'}
   finally{cloudBusy=false;controls()}
 }
+function showCloudCost(info){
+    const active=info.models?.find(m=>m.id===cloudModel)
+    const purpose=active?.kind==='image'?'immagini a pagamento · salvate in Galleria':'chat di testo'
+    $('cloudNote').textContent=alternate()?(info.source==='none'?'Configura una chiave su Console POD.':'OpenRouter · '+purpose+' · chiave '+({system:'di sistema',user:'utente',pod:'del POD'}[info.source]||'')):''
+    if(alternate()&&info.month)$('cloudNote').textContent+=' · $'+info.spent+' questo mese'+(info.budget?' su $'+info.budget:'')+(info.missing?' · costi parziali':'')
+}
 searchSelect($('provider'))
-onSelection($('provider'),async e=>{
-  if(held||busy||pod||cloudBusy){setSelection(e.target,cloudModel);return}
-  cloudBusy=true
-  e.target.disabled=true
+onSelection($('provider'),e=>chooseModel(e.target.value))
+async function chooseModel(id){
+  const provider=$('provider')
+  if(held||busy||pod||opening||cloudBusy){setSelection(provider,cloudModel);return false}
+  changingModel=cloudBusy=true
+  controls()
   try{
-    const result=await api('cloud/choose',JSON.stringify({model:e.target.value}))
-    if(result.error)throw Error(result.error)
-    e.target.blur()
+    const result=await api('cloud/choose',JSON.stringify({model:id}))
+    if(result.error||result.model!==id)throw Error(result.error||'Cambio modello non confermato.')
+    provider.blur()
     cloudBusy=false
-    await loadCloud()
+    await loadCloud(result.model)
+    return cloudModel===id
   }catch(err){$('cloudNote').textContent=err.message}
-  finally{cloudBusy=false;setSelection(e.target,cloudModel);controls()}
-})
+  finally{changingModel=cloudBusy=false;setSelection(provider,cloudModel);controls()}
+}
+async function dialModels(request){
+  if(!real||pod)return send('models=demo')
+  if(request!=='?'){
+    const allowed=request==='muse'||cloudInfo?.models?.some(m=>m.id===request)
+    const ok=allowed&&await chooseModel(request)
+    return send(ok?'models=saved':'models=error')
+  }
+  const info=await loadCloud()
+  if(!info)return send('models=error')
+  if(info.paired===false)return send('models=demo')
+  const clean=(s,n)=>String(s||'').replace(/[|\x00-\x1f]/g,' ').slice(0,n)
+  const rows=['models=muse|Muse|Predefinito']
+  for(const m of info.models||[]){
+    if(/^[a-zA-Z0-9._:/~+-]{1,223}$/.test(m.id)&&m.name)
+      rows.push('models='+m.id+'|'+clean(m.name,100)+'|'+clean(m.category,70))
+  }
+  if(rows.length>512||new Blob([JSON.stringify(rows)]).size>60000)return send('models=error')
+  send('models=list '+rows.length+' '+Number(!!info.source&&info.source!=='none'),...rows)
+}
 $('claimPod').onsubmit=async e=>{
   e.preventDefault()
   const input=e.target.querySelector('input'),code=input.value.trim()
@@ -284,17 +382,23 @@ function line(who,msg){
   $('log').scrollTop=$('log').scrollHeight
 }
 function controls(){
-  $('openHistory').disabled=held
-  $('provider').disabled=busy||held||!!pod
+  const locked=opening||changingModel
+  $('openHistory').disabled=held||locked
+  $('provider').disabled=busy||held||locked||!!pod
   $('podProvider').hidden=!!pod
-  $('talk').disabled=real&&(!online||busy||!!pod||alternate())
+  $('talk').disabled=!!offlinePage||real&&(!online||busy||locked||!!pod||!canTalk())
+  $('voiceRoute').hidden=!alternate()||!audioEnabled()
+  $('voiceTarget').textContent='Invia la voce a '+cloudName+' via OpenRouter · a pagamento'
+  $('cloudMic').disabled=busy||held||locked
+  $('recover').hidden=!alternate()||!pendingId()
+  $('recover').disabled=busy||held||locked
   $('voiceHelp').hidden=!!pod||alternate()
-  $('plug').disabled=busy||opening
-  $('real').disabled=$('demo').disabled=busy||held||opening||!!pod
-  $('restart').disabled=!!pod||opening||busy
+  $('plug').disabled=busy||held||locked
+  $('real').disabled=$('demo').disabled=busy||held||locked||!!pod
+  $('restart').disabled=!!pod||locked||busy||held
   $('sleep').disabled=real
-  $('message').disabled=busy||held
-  $('chat').querySelector('button').disabled=busy||held
+  $('message').disabled=busy||held||locked
+  $('chat').querySelector('button').disabled=busy||held||locked
 
 }
 function statusView(info){
@@ -307,6 +411,7 @@ function statusView(info){
   if(alternate())info={state:'online',note:'OpenRouter · '+cloudName}
   $('usbPanel').hidden=!pod&&(alternate()||!['online','offline'].includes(info.state))
   $('connection').textContent=info.note
+  $('museApproval').hidden=!info.approval
   online=info.state==='online'
   $('setup').hidden=info.state!=='offline'
   $('cancel').hidden=info.state!=='pairing'
@@ -333,7 +438,7 @@ async function check(action='status',body=''){
   catch{statusView({state:'offline',note:'Server locale non disponibile.'})}
 }
 function switchMode(useMuse){
-  if(pod||opening||((held||busy)&&real))return
+  if(pod||opening||changingModel||((held||busy)&&real))return
   closeImage()
   closeHistory()
   hideCode()
@@ -341,6 +446,8 @@ function switchMode(useMuse){
   clearInterval(polling)
   if(real&&!useMuse&&!$('cancel').hidden)api('cancel').catch(()=>{})
   real=useMuse
+  $('museApproval').hidden=true
+  $('cloudMic').checked=false
   updateProfile(false,{})
   history.replaceState(null,'',real?'#muse':'#demo')
   $('real').setAttribute('aria-pressed',String(real))
@@ -358,6 +465,7 @@ function switchMode(useMuse){
     cloudTimer=setInterval(loadCloud,20000)
     polling=setInterval(()=>check(),2500)
   }else window.speechSynthesis?.cancel()
+  return true
 }
 $('demo').onclick=()=>switchMode(false)
 $('real').onclick=()=>switchMode(true)
@@ -372,30 +480,52 @@ $('pairForm').onsubmit=async e=>{
   $('pair').disabled=false
 }
 $('cancel').onclick=()=>check('cancel')
+function confirmNewRequest(){
+  return !alternate()||!pendingId()||confirm('Una richiesta è ancora da verificare. Inviare una nuova richiesta a pagamento? Per recuperare la precedente premi Annulla.')
+}
 $('chat').onsubmit=e=>{
   e.preventDefault()
   const msg=$('message').value.trim()
-  if(!msg||busy||held||!online)return
+  if(!msg||busy||held||opening||changingModel||!online||!confirmNewRequest())return
   $('message').value=''
   ask(msg)
 }
+$('recover').onclick=()=>{if(!busy&&!held&&alternate()&&pendingId())ask(null)}
 async function ask(body){
   closeImage()
   busy=true
   controls()
   clearTimeout(timer)
   window.speechSynthesis?.cancel()
-  const voice=typeof body!=='string'
-  line('Tu',voice?'Nota vocale':body)
+  const recovering=body===null
+  const voice=!recovering&&typeof body!=='string'
+  line(recovering?'Sistema':'Tu',recovering?'Recupero in corso…':voice?'Nota vocale':body)
   state('ELABORAZIONE','face=thinking','caption=','level=0')
   try{
-    const result=pod?await pod.chat(body):alternate()?await api('cloud/chat',JSON.stringify({model:cloudModel,text:body})):await api(voice?'voice':'chat',body)
+    let result
+    if(alternate()){
+      const requestId=recovering?pendingId():crypto.randomUUID()
+      if(!recovering)remember(requestId)
+      result=recovering?await api('cloud/recover',JSON.stringify({requestId})):
+        voice?await api('cloud/voice',body.slice(44),{'X-Pod-Model':cloudModel,'X-Pod-Request':requestId}):
+        await api('cloud/chat',JSON.stringify({model:cloudModel,text:body,requestId}))
+      if(result.balance&&cloudInfo)showCloudCost(Object.assign(cloudInfo,result.balance))
+      if(result.reply||result.status==='removed'||result.error&&!result.uncertain&&!recovering)remember(null)
+      if(result.status==='pending')throw Error('Risposta ancora in corso. Riprova il recupero fra poco.')
+      if(result.status==='unknown')throw Error('Esito incerto. Controlla Consumi e Galleria prima di reinviare.')
+      if(result.status==='removed')throw Error('Risposta eliminata.')
+    }else result=pod?await pod.chat(body):await api(voice?'voice':'chat',body)
+    if(result.approval){
+      const help=$('museApproval').textContent
+      if(result.reply)line('Muse',result.reply)
+      line('Sistema',help)
+      showReply(help)
+      return
+    }
     if(!result.reply)throw Error(result.error||'Nessuna risposta')
     line('Muse',result.reply)
     if(result.imageId)await showImage(result.imageId).catch(()=>line('Sistema','Anteprima non disponibile. Apri Galleria nella console.'))
-    const text=Array.from(result.reply.replace(/[\x00-\x1f]/g,' '))
-    const caption=text.length>160?text.slice(0,159).join('')+'…':text.join('')
-    state('RISPOSTA','face=speaking','caption='+caption)
+    showReply(result.reply)
     const local=window.speechSynthesis?.getVoices().find(v=>v.localService&&v.lang.startsWith('it'))
     if(sound&&local){
       const speech=new SpeechSynthesisUtterance(result.reply)
@@ -407,14 +537,14 @@ async function ask(body){
     line('Sistema',e.message)
     if(pod)await closePod(e.message)
     state('ERRORE','face=error','caption=Controlla la chat')
+    timer=setTimeout(()=>state('MUSE','face=idle','caption='),6500)
   }finally{
     busy=false
     controls()
-    timer=setTimeout(()=>state('MUSE','face=idle','caption='),6500)
   }
 }
 async function micDown(){
-  if(pod||alternate()||!online||busy||held)return
+  if(pod||opening||changingModel||!canTalk()||!online||busy||held||!confirmNewRequest())return
   const id=++serial
   held=true
   controls()
@@ -486,6 +616,11 @@ $('plug').onclick=async()=>{
     await check()
   }
 }
-if(location.hash!=='#demo')switchMode(true)
+function openMode(){
+  const arcade=location.hash==='#arcade'
+  if(switchMode(!arcade&&location.hash!=='#demo')&&arcade)send('arcade=open')
+}
+if(location.hash!=='#demo')openMode()
+diagnostics(()=>({frames:lastFrame>0&&performance.now()-lastFrame<(asleep?65000:5000),usb:!!pod}))
 render()
-window.addEventListener('hashchange',()=>switchMode(location.hash!=='#demo'))
+window.addEventListener('hashchange',openMode)
